@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Libra · check every deposit against your customer credits</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="fonts/Inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,7 +15,8 @@
 <header class="top">
   <div class="wrap">
     <p class="crumb"><a href="index.html">← Simple demo</a></p>
-    <h1>Libra wallet check</h1>
+    <p class="brand">Libra</p>
+    <h1>Check every deposit, not just the totals.</h1>
     <p class="problem" id="problem">When deposits to one address are credited to the wrong customers, every balance can still add up. Libra checks each deposit against your customer credits.</p>
     <p class="context" id="context"></p>
   </div>
@@ -41,6 +43,8 @@
       <div id="status" class="check" role="status" aria-live="polite"></div>
     </div>
   </section>
+
+  <h2 class="proof-h" id="proof-h">See the proof</h2>
 
   <section class="panel" aria-labelledby="findings-h">
     <h2 id="findings-h">What needs attention</h2>
@@ -71,12 +75,12 @@
       <div>
         <label for="sample-select" class="field-label">Deposits (read-only)</label>
         <select id="sample-select"></select>
-        <p id="evidence-label" class="tag"></p>
+        <p id="evidence-label" class="label"></p>
         <p id="evidence-note" class="note"></p>
       </div>
       <div>
         <span class="field-label">Route map and customer credits</span>
-        <p id="journal-label" class="tag"></p>
+        <p id="journal-label" class="label"></p>
         <p id="journal-note" class="note"></p>
       </div>
     </div>
@@ -94,10 +98,10 @@
     <h2 id="how-h" tabindex="-1">How to check your own deposits</h2>
     <ol class="steps">
       <li>Scan your receiving address (G account or C contract) over a ledger range testnet RPC still holds (about the last 7 days):
-        <code>node scan.mjs --address G... --from 6386797 --to 6386824 --out scans/mine</code></li>
-      <li>Write a route map: <code>{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"},{"memoText":"bob-7","customer":"bob"}]}</code>. <code>routingId</code> is a number (M or W address, or a numeric memo); <code>memoText</code> is a text memo. Number 123 and text "123" never match each other. Any number of customers, and several routes per customer.</li>
+        <span class="cmd">node scan.mjs --address G... --from 6386797 --to 6386824 --out scans/mine</span></li>
+      <li>Write a route map: <span class="cmd">{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"},{"memoText":"bob-7","customer":"bob"}]}</span>. <code>routingId</code> is a number (M or W address, or a numeric memo); <code>memoText</code> is a text memo. Number 123 and text "123" never match each other. Any number of customers, and several routes per customer.</li>
       <li>Export your customer credits as a JSON array of <code>{"hash","customer","units"}</code>, with <code>units</code> in stroops as a string. Add <code>"eventId"</code> when one transaction carries several deposits.</li>
-      <li>Import the four files here, or run <code>node wallet-check.mjs scans/mine routes.json credits.json --text</code>.</li>
+      <li>Import the four files here, or run <span class="cmd">node wallet-check.mjs scans/mine routes.json credits.json --text</span>.</li>
     </ol>
     <p>Works with W addresses, M addresses, numeric memos and text memos (UTF-8), as measured on testnet on 22 Dec 2026.
       Hash memos, return memos and text memos that are not valid UTF-8 are reported as unsupported. Deposits with no routing ID are reported. Native test XLM only. Files up to 2 MB, 10,000 rows and 10,000 routes.</p>

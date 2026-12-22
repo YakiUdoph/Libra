@@ -3,7 +3,7 @@
 import {serialize} from '../check.mjs';
 import {checkWallet,showRouting,WALLET_LIMITS} from '../wallet.mjs';
 import SAMPLES from './generated/wallets.js';
-import {$,h,clone,announce,xlm,signed,ident,shortId,fullId,kv,download,setNext,checkBox,plural,rowsByTitle} from './ui.js';
+import {$,h,clone,announce,xlm,signed,ident,shortId,fullId,kv,download,setNext,checkBox,plural,rowsByTitle,SAY} from './ui.js';
 
 const state={sample:0,scan:null,envelopes:null,routes:null,journal:null,evidenceSource:'sample',journalSource:'reference',importNames:[],edited:new Set(),result:null,stale:false,done:false,sawEditCheck:false};
 const sample=()=>SAMPLES[state.sample];
@@ -20,11 +20,11 @@ const zeroBalances=b=>b&&Object.values(b).every(x=>x.difference===0n);
 function renderSources(){
   const ev=$('evidence-label'),en=$('evidence-note'),jl=$('journal-label'),jn=$('journal-note');
   let deposits,credits;
-  if(state.evidenceSource==='imported'){ev.className='tag imported';ev.textContent='IMPORTED SCAN';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
-  else{ev.className='tag fresh';ev.textContent='RECORDED TESTNET SCAN';en.textContent=sample().meta.note;deposits='Recorded testnet scan';}
-  if(state.journalSource==='imported'){jl.className='tag imported';jl.textContent='IMPORTED LOCAL FILE';jn.textContent=state.importNames.join(', ')+' · read in this tab only, never uploaded.';credits='your imported files';}
-  else if(state.edited.size){jl.className='tag edited';jl.textContent='LOCAL EDITED COPY';jn.textContent='A deliberately edited copy of the made-up application credits. Edited rows: '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.';credits='made-up customers, edited copy';}
-  else{jl.className='tag reference';jl.textContent='SYNTHETIC APPLICATION EXPORT';jn.textContent='Made-up customers. The credits were written by the test application from what it meant to credit, not from the ledger.';credits='made-up customers';}
+  if(state.evidenceSource==='imported'){ev.textContent='Imported scan';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
+  else{ev.textContent='Recorded testnet scan';en.textContent=sample().meta.note;deposits='Recorded testnet scan';}
+  if(state.journalSource==='imported'){jl.textContent='Imported local file';jn.textContent=state.importNames.join(', ')+' · read in this tab only, never uploaded.';credits='your imported files';}
+  else if(state.edited.size){jl.textContent='Local edited copy';jn.textContent='A deliberately edited copy of the made-up application credits. Edited rows: '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.';credits='made-up customers, edited copy';}
+  else{jl.textContent='Made-up application credits';jn.textContent='Made-up customers. The credits were written by the test application from what it meant to credit, not from the ledger.';credits='made-up customers';}
   $('context').textContent=deposits+' · '+credits+' · runs only in this tab';
 }
 
@@ -32,19 +32,19 @@ function renderSources(){
 function renderResults(){
   const r=state.result,bal=$('balance-check'),lib=$('status');
   if(state.stale||!r){
-    checkBox(bal,{title:'Balance check',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
-    checkBox(lib,{title:"Libra's deposit check",icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The inputs changed. Press Check.'});
+    checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
+    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The inputs changed. Press Check.'});
     return;
   }
-  if(!r.balances)checkBox(bal,{title:'Balance check',icon:'–',cls:'neutral',headline:'Not available',detail:'No balances without usable data.'});
+  if(!r.balances)checkBox(bal,{title:'Balances',icon:'–',cls:'neutral',headline:'Not available',detail:'No balances without usable data.'});
   else{
     const n=Object.keys(r.balances).length,off=Object.entries(r.balances).filter(([,b])=>b.difference!==0n);
     const unrouted=r.totals?.unrouted?' Deposits with no known customer ('+xlm(r.totals.unrouted)+') are in no balance.':'';
-    if(!off.length)checkBox(bal,{title:'Balance check',icon:'✓',cls:'match',headline:'Passes',detail:'All '+plural(n,'customer total','customer totals')+' as expected.'+unrouted});
-    else checkBox(bal,{title:'Balance check',icon:'✗',cls:'mismatch',headline:'Fails',detail:off.map(([c,b])=>c+' off by '+signed(b.difference)).join(', ')+'.'+unrouted});
+    if(!off.length)checkBox(bal,{title:'Balances',icon:'✓',cls:'match',headline:'All add up',detail:'All '+plural(n,'customer total','customer totals')+' as expected.'+unrouted});
+    else checkBox(bal,{title:'Balances',icon:'✗',cls:'mismatch',headline:'Off',detail:off.map(([c,b])=>c+' off by '+signed(b.difference)).join(', ')+'.'+unrouted});
   }
-  const title="Libra's deposit check";
-  if(r.status==='MATCH')return checkBox(lib,{title,icon:'✓',cls:'match',headline:'Passes',word:'MATCH',detail:'Every deposit has a known customer and was credited once, to that customer, with the exact amount.'});
+  const title='Customers';
+  if(r.status==='MATCH')return checkBox(lib,{title,icon:'✓',cls:'match',headline:'All correct',word:'MATCH',detail:'Every deposit has a known customer and was credited once, to that customer, with the exact amount.'});
   if(r.status==='INCONCLUSIVE')return checkBox(lib,{title,icon:'?',cls:'inconclusive',headline:"Can't tell",word:'INCONCLUSIVE',detail:r.reason+' Re-scan a range that RPC still holds, or import a complete scan.'});
   if(r.status==='INVALID EXPORT')return checkBox(lib,{title,icon:'!',cls:'invalid',headline:"File can't be used",word:'INVALID EXPORT',detail:r.reason+' Fix the file and import it again, or press Restore.'});
   const c=counts(r);
@@ -150,7 +150,7 @@ function compare(){
   state.stale=false;
   if(state.journalSource!=='reference'||state.evidenceSource!=='sample'||state.edited.size)state.sawEditCheck=true;
   window.__libraWallet={status:state.result.status,result:serialize(state.result,0)};
-  renderAll();announce('Result: '+state.result.status+(state.result.findings?', '+plural(state.result.findings.length,'finding','findings'):''));
+  renderAll();announce('Result: '+SAY[state.result.status]+(state.result.findings?', '+plural(state.result.findings.length,'finding','findings'):''));
 }
 function restore(user){
   if(user&&state.sawEditCheck)state.done=true;

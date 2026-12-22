@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 const here=import.meta.dirname;process.chdir(here);
 const J=f=>JSON.parse(readFileSync(f,'utf8'));
 function inputs(){
- const web=readdirSync('web').filter(f=>/\.(js|html|css)$/.test(f)).map(f=>'web/'+f);
+ const web=[...readdirSync('web').filter(f=>/\.(js|html|css)$/.test(f)).map(f=>'web/'+f),...readdirSync('web/fonts').map(f=>'web/fonts/'+f)];
  const runs=J('runs.json').flatMap(r=>['input','routes','evidence','journal','envelopes'].map(k=>r.dir+'/'+k+'.json'));
  const wallets=J('wallets.json').flatMap(w=>[w.dir+'/'+w.evidence+'/scan.json',w.dir+'/'+w.evidence+'/envelopes.json',w.dir+'/routes.json',w.dir+'/journal.json']);
  return ['build.mjs','check.mjs','wallet.mjs','envelope.mjs','runs.json','wallets.json','package-lock.json',...web,...runs,...wallets].sort();

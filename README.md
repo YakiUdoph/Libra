@@ -40,7 +40,7 @@ The first screen shows the problem in one sentence, the next step with its butto
 4. Press **Try the 5-customer demo →** (offered once the first demo is done; also at http://127.0.0.1:4173/wallet.html#proof). It opens a recorded testnet run with 5 customers, 18 routed deposits in 15 transactions, read from RPC in 5 pages. Swap, Check and Restore work the same way: two equal credits inside one transaction are flagged by event ID while every balance still matches. Wrong credits are counted separately from deposits with no known customer. No files or setup needed.
 5. Optional: under **Where the data comes from**, choose **Text-memo run · number 123 vs text "123"** (or open `wallet.html#text`) and swap again. Number 123 (alice) and text "123" (bob) are reported as two wrong credits.
 
-Amounts are shown plainly ("50 XLM"), with every digit an amount needs ("50.0000001 XLM") and no rounding.
+Amounts are shown plainly ("50 XLM"), with every digit an amount needs ("50.0000001 XLM") and no rounding. The look follows [UI_STYLE.md](UI_STYLE.md): calm colours, Inter, flat cards, one blue next button, and one motion (the credit lines cross in about 600 ms when swapped, and uncross on restore; off with reduced motion).
 
 The same checks from the command line (exit codes: `0` MATCH, `1` MISMATCH, `2` INVALID EXPORT, INCONCLUSIVE or unreadable input):
 

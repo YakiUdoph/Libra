@@ -65,13 +65,15 @@ export function fullId(value,label){
 // One result box: title, icon and plain headline, optional status word, detail, optional extra nodes.
 export function checkBox(el,{title,icon,cls,headline,word,detail,extra}){
   el.className='check '+cls;
+  if(word)el.dataset.status=word;else delete el.dataset.status;
   el.replaceChildren(...[
     h('p',{class:'check-title'},title),
     h('p',{class:'check-head'},h('span',{class:'icon','aria-hidden':'true'},icon),h('span',{class:'headline'},headline)),
-    word?h('p',{class:'word-line'},h('span',{class:'word'},word)):null,
     extra??null,
     detail?h('p',{class:'detail'},detail):null].filter(Boolean));
 }
+// Plain words for screen-reader announcements; status codes stay in data attributes and the CLI.
+export const SAY={'MATCH':'all credits correct','MISMATCH':'wrong credits found','INCONCLUSIVE':"can't tell",'INVALID EXPORT':"file can't be used"};
 export const plural=(n,one,many)=>n+' '+(n===1?one:many);
 export const list=a=>a.length<2?String(a[0]??''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 // Groups row findings by title: "Rows 1 and 2: credited to the wrong customer."

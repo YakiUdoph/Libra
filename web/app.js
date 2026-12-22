@@ -3,7 +3,7 @@
 // with a drawing of which deposit was credited to which customer, then the details.
 import {check,serialize,parseJournalText,LIMITS} from '../check.mjs';
 import RUNS from './generated/runs.js';
-import {$,h,s,clone,announce,xlm,signed,stroops,ident,kv,download,setNext,checkBox,plural,list,rowsByTitle} from './ui.js';
+import {$,h,s,clone,announce,xlm,signed,stroops,ident,kv,download,setNext,checkBox,plural,list,rowsByTitle,SAY} from './ui.js';
 
 const t0=performance.now();
 
@@ -15,19 +15,18 @@ const zeroBalances=b=>b&&Object.values(b).every(x=>x.difference===0n);
 // ---------- context and sources ----------
 function renderSources(){
   const r=run(),fresh=r.meta.kind==='fresh';
-  $('evidence-label').className='tag '+(fresh?'fresh':'replay');
-  $('evidence-label').textContent=fresh?'FRESH TESTNET RUN':'RECORDED TESTNET REPLAY';
+  $('evidence-label').textContent=fresh?'Fresh testnet run':'Recorded testnet replay';
   $('evidence-note').textContent=r.meta.note;
   const j=$('journal-label'),n=$('journal-note');
   let credits='made-up customers A and B';
   if(state.source==='imported'){
-    j.className='tag imported';j.textContent='IMPORTED LOCAL FILE';credits='your imported credits file';
+    j.textContent='Imported local file';credits='your imported credits file';
     n.textContent=state.importName+' · read in this tab only, never uploaded.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort().join(', ')+'.':'');
   }else if(state.source==='edited'||state.edited.size){
-    j.className='tag edited';j.textContent='LOCAL EDITED COPY';credits='made-up customers A and B, edited copy';
+    j.textContent='Local edited copy';credits='made-up customers A and B, edited copy';
     n.textContent='A deliberately edited copy of the made-up reference credits. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort().join(', ')+'.';
   }else{
-    j.className='tag reference';j.textContent='SYNTHETIC REFERENCE JOURNAL';
+    j.textContent='Made-up reference credits';
     n.textContent='Made-up customers A and B, credited from the testnet transactions by journal.py. Unedited.';
   }
   $('context').textContent=(fresh?'Fresh testnet run':'Recorded testnet replay')+' · '+credits+' · runs only in this tab';
@@ -37,18 +36,18 @@ function renderSources(){
 function renderResults(){
   const res=state.result,bal=$('balance-check'),lib=$('status');
   if(state.stale||!res){
-    checkBox(bal,{title:'Balance check',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
-    checkBox(lib,{title:"Libra's deposit check",icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The credits changed. Press Check.'});
+    checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
+    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The credits changed. Press Check.'});
     return;
   }
-  if(!res.balances)checkBox(bal,{title:'Balance check',icon:'–',cls:'neutral',headline:'Not available',detail:'No balances without usable data.'});
-  else if(zeroBalances(res.balances))checkBox(bal,{title:'Balance check',icon:'✓',cls:'match',headline:'Passes',
-    detail:'A '+xlm(res.balances.A.posted)+', B '+xlm(res.balances.B.posted)+', total '+xlm(res.balances.pool.posted)+': all as expected.'});
-  else checkBox(bal,{title:'Balance check',icon:'✗',cls:'mismatch',headline:'Fails',
+  if(!res.balances)checkBox(bal,{title:'Balances',icon:'–',cls:'neutral',headline:'Not available',detail:'No balances without usable data.'});
+  else if(zeroBalances(res.balances))checkBox(bal,{title:'Balances',icon:'✓',cls:'match',headline:'All add up',
+    detail:'A '+xlm(res.balances.A.posted)+', B '+xlm(res.balances.B.posted)+', total '+xlm(res.balances.pool.posted)+'.'});
+  else checkBox(bal,{title:'Balances',icon:'✗',cls:'mismatch',headline:'Off',
     detail:Object.entries({A:'A',B:'B',pool:'Total'}).filter(([k])=>res.balances[k].difference!==0n).map(([k,l])=>l+' off by '+signed(res.balances[k].difference)).join(', ')+'.'});
 
-  const title="Libra's deposit check";
-  if(res.status==='MATCH')return checkBox(lib,{title,icon:'✓',cls:'match',headline:'Passes',word:'MATCH',detail:'Every deposit was credited once, to the right customer, with the exact amount.'});
+  const title='Customers';
+  if(res.status==='MATCH')return checkBox(lib,{title,icon:'✓',cls:'match',headline:'All correct',word:'MATCH',detail:'Each deposit was credited once, to the right customer, with the exact amount.'});
   if(res.status==='INCONCLUSIVE')return checkBox(lib,{title,icon:'?',cls:'inconclusive',headline:"Can't tell",word:'INCONCLUSIVE',detail:res.reason+' Re-read the run evidence or use a run with complete history.'});
   if(res.status==='INVALID EXPORT')return checkBox(lib,{title,icon:'!',cls:'invalid',headline:"File can't be used",word:'INVALID EXPORT',detail:res.reason+' Fix the file and import it again, or press Restore.'});
   const wrong=res.findings.filter(f=>f.row).length,missing=res.findings.filter(f=>!f.row).length;
@@ -58,9 +57,24 @@ function renderResults(){
 }
 
 // ---------- drawing: which deposit was credited to which customer ----------
+// The only motion on the page: a line moves to its new customer over 600ms, and jumps
+// at once for people who prefer reduced motion.
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const flowNow=new Map();let flowFrames=[];
+const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+function moveLine(key,g,from,to){
+  const line=g.querySelector('line'),dot=g.querySelector('circle'),label=g.querySelector('text');
+  const put=y=>{line.setAttribute('y2',y.toFixed(2));dot.setAttribute('cy',y.toFixed(2));flowNow.set(key,y);};
+  if(reduceMotion.matches||from==null||from===to)return put(to);
+  put(from);label?.setAttribute('visibility','hidden');const t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/600);put(from+(to-from)*ease(k));
+    if(k<1)flowFrames.push(requestAnimationFrame(step));else label?.removeAttribute('visibility');};
+  flowFrames.push(requestAnimationFrame(step));
+}
 function renderFlow(){
   const r=run(),base=check({...r,journal:r.journal}),box=$('flow');
-  if(!base.receipts){box.replaceChildren();$('flow-cap').textContent='';return;}
+  flowFrames.forEach(cancelAnimationFrame);flowFrames=[];
+  if(!base.receipts){box.replaceChildren();$('flow-cap').textContent='';flowNow.clear();return;}
   const res=state.stale?null:state.result,checked=!!res?.rows;
   const deps=base.receipts,custs=['A','B'];
   const W=360,BW=128,BH=66,GAP=26,H=custs.length*(BH+GAP)-GAP+8;
@@ -74,28 +88,32 @@ function renderFlow(){
     said.push('Deposit '+(d+1)+' should go to customer '+deps[d].customer+'; row '+(i+1)+' credits customer '+row.customer+(checked?(ok?' (correct)':' (wrong)'):'')+'.');
   });
   const credited=c=>state.journal.filter(x=>x.customer===custs[c]&&deps.some(d=>d.hash===x.hash)).reduce((a,x)=>a+(/^[1-9]\d*$/.test(x.units)?BigInt(x.units):0n),0n);
+  const moves=[];
   const svg=s('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-labelledby':'flow-desc',class:'flow-svg'},
     s('desc',{id:'flow-desc'},said.join(' ')||'No credits match these deposits.'),
     ...lines.map(l=>{
       const x1=BW,y1=y(l.d)+BH/2,x2=W-BW,y2=y(l.c)+BH/2;
-      const cls='link '+(l.ok===null?'unchecked':l.ok?'ok':'bad');
       const lx=x1+(x2-x1)*.3,ly=y1+(y2-y1)*.3;
-      return s('g',{class:cls},
+      const g=s('g',{class:'link '+(l.ok===null?'unchecked':l.ok?'ok':'bad'),'data-row':l.row},
         s('line',{x1,y1,x2,y2}),
         s('circle',{cx:x2,cy:y2,r:4}),
         l.ok===null?null:s('text',{x:lx,y:ly-8,'text-anchor':'middle',class:'link-label'},l.ok?'✓':'✗ wrong'));
+      moves.push(()=>moveLine('row'+l.row,g,flowNow.get('row'+l.row),y2));
+      return g;
     }),
     ...deps.map((d,i)=>s('g',{class:'node'},
-      s('rect',{x:1,y:y(i),width:BW-2,height:BH,rx:6}),
-      s('text',{x:10,y:y(i)+21,class:'node-title'},'Deposit '+(i+1)),
-      s('text',{x:10,y:y(i)+40},xlm(d.units)),
-      s('text',{x:10,y:y(i)+58,class:'node-note'},'for '+d.customer+' · ID …'+String(d.routingId).slice(-4)))),
+      s('rect',{x:1,y:y(i),width:BW-2,height:BH,rx:10}),
+      s('text',{x:12,y:y(i)+21,class:'node-title'},'Deposit '+(i+1)),
+      s('text',{x:12,y:y(i)+40},xlm(d.units)),
+      s('text',{x:12,y:y(i)+58,class:'node-note'},'for '+d.customer+' · ID …'+String(d.routingId).slice(-4)))),
     ...custs.map((c,i)=>s('g',{class:'node'},
-      s('rect',{x:W-BW+1,y:y(i),width:BW-2,height:BH,rx:6}),
-      s('text',{x:W-BW+10,y:y(i)+21,class:'node-title'},'Customer '+c),
-      s('text',{x:W-BW+10,y:y(i)+40},'credited'),
-      s('text',{x:W-BW+10,y:y(i)+58,class:'node-note'},xlm(credited(i))))));
+      s('rect',{x:W-BW+1,y:y(i),width:BW-2,height:BH,rx:10}),
+      s('text',{x:W-BW+12,y:y(i)+21,class:'node-title'},'Customer '+c),
+      s('text',{x:W-BW+12,y:y(i)+40},'credited'),
+      s('text',{x:W-BW+12,y:y(i)+58,class:'node-note'},xlm(credited(i))))));
   box.replaceChildren(svg);
+  for(const k of [...flowNow.keys()])if(!lines.some(l=>'row'+l.row===k))flowNow.delete(k);
+  moves.forEach(m=>m());
   const crossed=lines.some(a=>lines.some(b=>a.d<b.d&&a.c>b.c));
   $('flow-cap').textContent=crossed?'The lines cross: each deposit was credited to the other customer.'
     :'Each line goes from a deposit to the customer it was credited to.';
@@ -115,7 +133,7 @@ function postingCard(i,row,res){
   const r=res?.rows?.[i],f=res?.findings?.find(x=>x.row===i+1),bad=r&&r.status!=='MATCHED',exp=r?.expected;
   const head=h('h3',{},'Row '+(i+1),
     h('span',{class:'verdict'},r?(bad?'✗ '+f.title:'✓ Correct'):'Not checked'),
-    state.edited.has(i+1)?h('span',{class:'tag edited'},'EDITED'):null);
+    state.edited.has(i+1)?h('span',{class:'note'},'edited'):null);
   const amount=okUnits(row.units)?xlm(row.units)+' ('+stroops(row.units)+')':row.units;
   return h('article',{class:'card '+(r?(bad?'bad':'ok'):'neutral'),'aria-label':'Credit row '+(i+1)},head,
     kv([
@@ -212,7 +230,7 @@ function compare(){
     window.__libra.timeToBothWrongRowsMs=state.timed;
   }
   renderAll();
-  announce('Result: '+state.result.status+(state.result.findings?.length?', '+plural(state.result.findings.length,'finding','findings'):''));
+  announce('Result: '+SAY[state.result.status]+(state.result.findings?.length?', '+plural(state.result.findings.length,'finding','findings'):''));
 }
 function swap(){
   state.journal.forEach((row,i)=>{if(row.customer==='A'||row.customer==='B'){row.customer=row.customer==='A'?'B':'A';state.edited.add(i+1);}});
@@ -223,7 +241,7 @@ function restore(user){
   if(user&&state.sawEditCheck)state.done=true;
   state.sawEditCheck=false;
   state.journal=clone(run().journal);state.source='reference';state.importName=null;state.edited.clear();
-  compare();announce('Original credits restored. Result: '+state.result.status);
+  compare();announce('Original credits restored. Result: '+SAY[state.result.status]+'.');
 }
 function importFile(file){
   if(!file)return;

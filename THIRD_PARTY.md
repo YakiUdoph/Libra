@@ -11,6 +11,7 @@ Libra itself is released under the MIT License ([LICENSE](LICENSE)). The compone
 | stellar-sdk (Python) | 17.0.2 | Apache-2.0 | journal.py (independent Horizon reader), not distributed |
 | esbuild | 0.28.2 | MIT | Development: bundling |
 | playwright-core | 1.66.1 | Apache-2.0 | Development: browser tests against locally installed Edge/Chrome |
+| Inter (variable, Latin subset, via @fontsource-variable/inter 5.3.2) | 4.x | SIL Open Font License 1.1 | Typeface, stored in web/fonts/ with its licence (web/fonts/OFL.txt) and served from the same site |
 | axe-core | 4.14.1 | MPL-2.0 | Development: accessibility checks in the browser tests. Never bundled into dist/ |
 
 Network services used for evidence: Stellar testnet RPC (soroban-testnet.stellar.org), Horizon testnet, Friendbot. stellar.expert links are for lookup only.

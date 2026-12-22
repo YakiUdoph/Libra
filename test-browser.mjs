@@ -27,7 +27,8 @@ async function open(viewport,extra={},path=''){
  return {page,problems,requests};
 }
 const openWallet=(viewport,extra,hash='')=>open(viewport,extra,'wallet.html'+hash);
-const status=page=>page.locator('#status .word').textContent();
+const status=page=>page.locator('#status').getAttribute('data-status');
+const settle=page=>page.waitForTimeout(750); // the lines move for 600ms
 const text=(page,sel)=>page.locator(sel).textContent();
 const libra=page=>page.evaluate(()=>window.__libra);
 const cli=file=>{
@@ -68,7 +69,7 @@ const noHover=page=>page.mouse.move(0,0);
 
 test('first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer',async()=>{
  const {page,problems,requests}=await open(DESKTOP);
- assert.match(await text(page,'#problem'),/every balance still adds up\. Libra finds the wrong credits\./);
+ assert.match(await text(page,'#problem'),/a balance check passes\. Libra checks each deposit against the customer it was credited to\./);
  assert.match(await text(page,'#context'),/^Recorded testnet replay · made-up customers A and B/);
  assert.match(await text(page,'#evidence-note'),/ledgers 6335710–6335712/,'run3 stays the first screen');
  // order: problem, next step, result, then details (sources below the result)
@@ -76,8 +77,8 @@ test('first screen: problem, next step, two results, crossing lines, restore, th
  assert.deepEqual([...order].sort((a,b)=>a-b),order,'problem → next step → result → details → sources');
  assert.equal(await highlighted(page),'btn-swap');
  assert.equal(await status(page),'MATCH');
- assert.match(await text(page,'#balance-check'),/Balance check✓Passes/);
- assert.match(await text(page,'#status'),/Libra's deposit check✓Passes/);
+ assert.match(await text(page,'#balance-check'),/Balances✓All add up/);
+ assert.match(await text(page,'#status'),/Customers✓All correct/);
  assert.equal(crossed(await flow(page)),false);
  assert.ok((await flow(page)).every(l=>/ ok$/.test(l.cls)));
  const body=await text(page,'body');
@@ -90,17 +91,19 @@ test('first screen: problem, next step, two results, crossing lines, restore, th
  await page.click('#btn-swap');
  assert.equal(await status(page),'NOT CHECKED','no stale clean result after an edit');
  assert.equal(await highlighted(page),'btn-compare');
- assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
+ assert.equal(await page.locator('#journal-label').textContent(),'Local edited copy');
  assert.match(await text(page,'#context'),/edited copy/);
+ await settle(page);
  assert.ok(crossed(await flow(page)),'the swap visibly crosses the lines');
  assert.ok((await flow(page)).every(l=>/unchecked/.test(l.cls)&&l.label===null),'no verdict on the lines before Check');
 
  await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
  assert.equal(await highlighted(page),'btn-restore');
- assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match','balance check stays green');
- assert.equal(await page.locator('#status').getAttribute('class'),'check mismatch','deposit check turns red');
+ assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match','Balances stays green');
+ assert.equal(await page.locator('#status').getAttribute('class'),'check mismatch','Customers turns red');
  assert.match(await text(page,'#status'),/2 wrong credits[\s\S]*Rows 1 and 2: credited to the wrong customer\./);
+ await settle(page);
  const lines=await flow(page);
  assert.ok(crossed(lines));assert.deepEqual(lines.map(l=>l.label),['✗ wrong','✗ wrong']);
  assert.match(await text(page,'#flow-cap'),/The lines cross/);
@@ -112,12 +115,12 @@ test('first screen: problem, next step, two results, crossing lines, restore, th
  const state=await libra(page);
  assert.deepEqual(JSON.parse(state.result).findings,cli('fixtures/edited-swapped.json').findings,'browser and CLI findings identical');
  assert.ok(state.timeToBothWrongRowsMs>0);
- await noHover(page);await page.screenshot({path:SHOTS+'final-first-screen-desktop-2-after-swap.png'});
+ await noHover(page);await page.screenshot({path:SHOTS+'final-first-screen-desktop-3-after-swap.png'});
  await page.screenshot({path:SHOTS+'desktop-2-swapped.png',fullPage:true});
 
  await page.click('#btn-restore');
  assert.equal(await status(page),'MATCH');
- assert.equal(await page.locator('#journal-label').textContent(),'SYNTHETIC REFERENCE JOURNAL');
+ assert.equal(await page.locator('#journal-label').textContent(),'Made-up reference credits');
  assert.equal(await highlighted(page),'next-demo','after the first demo, offer the 5-customer demo');
  assert.match(await text(page,'#step'),/^Done\./);
  assert.equal(await page.locator('#next-demo a').getAttribute('href'),'wallet.html#proof');
@@ -125,7 +128,7 @@ test('first screen: problem, next step, two results, crossing lines, restore, th
  assert.ok(links.length>=5);
  assert.ok(links.every(l=>/\/tx\/[0-9a-f]{64}$/.test(l)));
  assert.deepEqual(problems,[]);
- assert.deepEqual(requests.map(u=>new URL(u).pathname).sort(),['/','/app.js','/styles.css'],'no requests beyond the page itself');
+ assert.deepEqual(requests.map(u=>new URL(u).pathname).sort(),['/','/app.js','/fonts/Inter-latin-var.woff2','/styles.css'],'no requests beyond the page itself');
  await page.close();
  console.log('# time from open to both wrong rows (automated):',state.timeToBothWrongRowsMs.toFixed(0),'ms');
 });
@@ -154,7 +157,7 @@ test('keyboard only: swap, check, restore, reach the next demo, edit one row',as
  assert.match(await text(page,'#postings'),/Credited with the wrong amount/);
  assert.match(await text(page,'#postings'),/50\.0000001 XLM[\s\S]*the deposit was 50 XLM/,'every digit shown, never rounded');
  assert.match(await text(page,'#summary'),/Difference \+0\.0000001 XLM/);
- assert.match(await text(page,'#balance-check'),/Fails[\s\S]*A off by \+0\.0000001 XLM/);
+ assert.match(await text(page,'#balance-check'),/Off[\s\S]*A off by \+0\.0000001 XLM/);
  await page.close();
 });
 
@@ -179,9 +182,10 @@ for(const [name,path] of [['first screen',''],['wallet.html','wallet.html#proof'
    const file=name==='first screen'?'first-screen':'wallet';
    if(step==='start')await page.screenshot({path:SHOTS+'final-'+file+'-mobile-1-before.png'});
    if(step==='checked'){
+    await settle(page);
     assert.equal(await status(page),'MISMATCH');
     assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match');
-    await page.screenshot({path:SHOTS+'final-'+file+'-mobile-2-after-swap.png'});
+    await page.screenshot({path:SHOTS+'final-'+file+'-mobile-'+(file==='wallet'?'2':'3')+'-after-swap.png'});
     if(file==='first-screen')await page.screenshot({path:SHOTS+'mobile-1-swapped.png',fullPage:true});
    }
   }
@@ -195,7 +199,7 @@ test('imported local journals use the same checker as the CLI',async()=>{
  const cases={'staging-clean':'MATCH','edited-swapped':'MISMATCH','edited-missing':'MISMATCH','edited-duplicate':'MISMATCH','edited-one-stroop':'MISMATCH','invalid-units':'INVALID EXPORT','invalid-not-json':'INVALID EXPORT'};
  for(const [name,expected] of Object.entries(cases)){
   await page.setInputFiles('#file-input','fixtures/'+name+'.json');
-  await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='IMPORTED LOCAL FILE');
+  await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='Imported local file');
   assert.equal(await status(page),expected,name);
   assert.equal(await highlighted(page),'btn-restore',name);
   const fromCli=cli('fixtures/'+name+'.json');
@@ -228,7 +232,7 @@ test('opens directly from disk with no server',async()=>{
 test('fresh testnet run is labeled separately and finds the same swap',async()=>{
  const {page}=await open(DESKTOP);
  await page.selectOption('#run-select',{label:'Fresh · Fresh run · two equal 50 test XLM deposits (22 Dec 2026)'});
- assert.equal(await page.locator('#evidence-label').textContent(),'FRESH TESTNET RUN');
+ assert.equal(await page.locator('#evidence-label').textContent(),'Fresh testnet run');
  assert.match(await text(page,'#context'),/^Fresh testnet run · made-up customers/);
  assert.equal(await status(page),'MATCH');
  await page.click('#btn-swap');await page.click('#btn-compare');
@@ -254,7 +258,7 @@ test('one click from the first screen opens the 5-customer demo; the swap works 
  await page.click('#btn-swap');
  assert.equal(await status(page),'NOT CHECKED');
  assert.equal(await highlighted(page),'btn-compare');
- assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
+ assert.equal(await page.locator('#journal-label').textContent(),'Local edited copy');
  await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
  assert.equal(await highlighted(page),'btn-restore');
@@ -310,7 +314,7 @@ test('wallet page: wrong credits counted apart from deposits with no known custo
  await page.click('#deposits button[aria-label="Copy event ID '+last.eventId+'"]');
  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),last.eventId);
  assert.deepEqual(problems,[]);
- assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/styles.css','/wallet-app.js','/wallet.html']);
+ assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/fonts/Inter-latin-var.woff2','/styles.css','/wallet-app.js','/wallet.html']);
  await ctx.close();
 });
 
@@ -334,16 +338,16 @@ test('wallet page: text-memo run shows number 123 and text "123" as different ro
 test('wallet page: importing your own files; an expired range is INCONCLUSIVE',async()=>{
  const {page}=await openWallet(DESKTOP);
  await page.setInputFiles('#file-input',['scans/expired-range/scan.json','scans/expired-range/envelopes.json']);
- await page.waitForFunction(()=>document.querySelector('#evidence-label').textContent==='IMPORTED SCAN');
+ await page.waitForFunction(()=>document.querySelector('#evidence-label').textContent==='Imported scan');
  assert.equal(await status(page),'INCONCLUSIVE');
  assert.match(await text(page,'#status'),/Can't tell[\s\S]*older than the RPC's retained history/);
  assert.equal(await highlighted(page),'btn-restore');
  await page.click('#btn-restore');
  await page.setInputFiles('#file-input',['fixtures/wallet-no-event-ids.json']);
- await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='IMPORTED LOCAL FILE');
+ await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='Imported local file');
  assert.equal((await text(page,'#findings')).match(/Posting needs an event ID/gi).length,4);
  await page.setInputFiles('#file-input',['fixtures/invalid-not-json.json']);
- await page.waitForFunction(()=>document.querySelector('#status .word').textContent==='INVALID EXPORT');
+ await page.waitForFunction(()=>document.querySelector('#status').dataset.status==='INVALID EXPORT');
  assert.match(await text(page,'#status'),/not valid JSON/);
  await page.close();
 });
@@ -384,4 +388,74 @@ test('accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before 
   }
  }
  assert.deepEqual(report,[]);
+});
+
+test('style rules (UI_STYLE.md): Inter, tabular money digits, one blue button, no capitals, shadows or gradients, code font only for IDs under "See the proof"',async()=>{
+ for(const path of ['','wallet.html#proof']){
+  const {page,requests}=await open(DESKTOP,{},path);
+  await page.click('#btn-swap');await page.click('#btn-compare');await settle(page);
+  const r=await page.evaluate(async()=>{
+   await document.fonts.ready;
+   const all=[...document.querySelectorAll('body *')].filter(e=>e.getClientRects().length);
+   const cs=e=>getComputedStyle(e);
+   const blue=all.filter(e=>[cs(e).color,cs(e).backgroundColor,cs(e).borderTopColor].includes('rgb(36, 71, 249)')).map(e=>e.id||e.className);
+   const caps=all.filter(e=>cs(e).textTransform==='uppercase').length;
+   const shadows=all.filter(e=>cs(e).boxShadow!=='none'||cs(e).textShadow!=='none').length;
+   const gradients=all.filter(e=>cs(e).backgroundImage!=='none').length;
+   const proof=document.querySelector('#proof-h');
+   const mono=all.filter(e=>/monospace|Consolas|Menlo/.test(cs(e).fontFamily)&&e.childElementCount===0&&e.textContent.trim());
+   const monoOutsideIds=mono.filter(e=>!e.classList.contains('id')||!(proof.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)).map(e=>e.tagName+'.'+e.className);
+   const shout=[...document.body.querySelectorAll('*')].filter(e=>e.childElementCount===0&&!e.closest('.id,svg,code')&&/\b[A-Z]{5,}\b/.test(e.textContent)).map(e=>e.textContent.slice(0,40));
+   const t=document.createElement('span');t.className='amount';document.body.append(t);
+   t.textContent='1111111';const w1=t.getBoundingClientRect().width;t.textContent='0000000';const w0=t.getBoundingClientRect().width;t.remove();
+   const radius=cs(document.querySelector('.panel')).borderTopLeftRadius;
+   return {inter:document.fonts.check('16px Inter'),family:cs(document.body).fontFamily,blue,caps,shadows,gradients,monoOutsideIds,shout,tabular:Math.abs(w1-w0)<0.5,radius,
+    page:cs(document.body).backgroundColor,ink:cs(document.body).color,card:cs(document.querySelector('.panel')).backgroundColor,line:cs(document.querySelector('.panel')).borderTopColor,
+    ok:cs(document.querySelector('.check.match .headline')).color,bad:cs(document.querySelector('.check.mismatch .headline')).color};
+  });
+  assert.ok(r.inter&&/^"?Inter/.test(r.family),'Inter loaded: '+r.family);
+  assert.ok(r.tabular,'money digits line up (tabular figures)');
+  assert.deepEqual(r.blue,['btn-restore'],path+': blue only on the one next button');
+  assert.equal(r.caps,0);assert.equal(r.shadows,0);assert.equal(r.gradients,0);
+  assert.deepEqual(r.monoOutsideIds,[],path+': code font only for IDs under See the proof');
+  assert.deepEqual(r.shout,[],path+': no words in capitals');
+  assert.equal(r.radius,'14px');
+  assert.deepEqual([r.page,r.ink,r.card,r.line,r.ok,r.bad],['rgb(246, 247, 245)','rgb(16, 20, 24)','rgb(255, 255, 255)','rgb(227, 230, 228)','rgb(11, 107, 74)','rgb(180, 35, 24)']);
+  assert.ok(requests.some(u=>u.endsWith('/fonts/Inter-latin-var.woff2')),'font served from this site');
+  assert.ok(requests.every(u=>u.startsWith(URL_)),'no third-party requests');
+  await page.close();
+ }
+});
+
+test('the one motion: lines cross over about 600ms on swap and uncross on restore; instant with reduced motion',async()=>{
+ const ends=page=>page.evaluate(()=>[...document.querySelectorAll('#flow .link line')].map(l=>+l.getAttribute('y2')));
+ for(const [vp,extra,name] of [[DESKTOP,{},'desktop'],[PHONE,PHONE_OPTS,'mobile']]){
+  const {page}=await open(vp,extra);
+  const start=await ends(page);
+  await noHover(page);await page.screenshot({path:SHOTS+'final-first-screen-'+name+'-1-before.png'});
+  if(name==='desktop')await page.click('#btn-swap');else await page.tap('#btn-swap');
+  await page.waitForTimeout(260);
+  const mid=await ends(page);
+  await page.screenshot({path:SHOTS+'final-first-screen-'+name+'-2-during-swap.png'});
+  assert.ok(mid.every((y,i)=>Math.abs(y-start[i])>1&&Math.abs(y-start[1-i])>1),name+': lines are moving at 260ms '+JSON.stringify({start,mid}));
+  await settle(page);
+  assert.deepEqual(await ends(page),[...start].reverse(),name+': each line ends on the other customer');
+  if(name==='desktop')await page.click('#btn-compare');else await page.tap('#btn-compare');
+  await settle(page);
+  assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match');
+  assert.equal(await page.locator('#status').getAttribute('class'),'check mismatch');
+  if(name==='desktop')await page.click('#btn-restore');else await page.tap('#btn-restore');
+  await page.waitForTimeout(260);
+  const back=await ends(page);
+  assert.ok(back.every((y,i)=>Math.abs(y-start[i])>1),name+': lines are uncrossing');
+  await settle(page);
+  assert.deepEqual(await ends(page),start,name+': restored lines uncrossed');
+  await page.close();
+ }
+ const {page}=await open(DESKTOP);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const start=await ends(page);
+ await page.click('#btn-swap');
+ assert.deepEqual(await ends(page),[...start].reverse(),'reduced motion: lines jump at once');
+ await page.close();
 });

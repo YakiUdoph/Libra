@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Libra · find deposits credited to the wrong customer</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="fonts/Inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip" href="#result">Skip to result</a>
 <header class="top">
   <div class="wrap">
-    <h1>Libra</h1>
-    <p class="problem" id="problem">When two equal deposits are credited to the wrong customers, every balance still adds up. Libra finds the wrong credits.</p>
+    <p class="brand">Libra</p>
+    <h1>Every balance adds up. A customer is still wrong.</h1>
+    <p class="problem" id="problem">When two equal deposits are credited to the wrong customers, a balance check passes. Libra checks each deposit against the customer it was credited to.</p>
     <p class="context" id="context"></p>
   </div>
 </header>
@@ -45,6 +47,8 @@
     </figure>
   </section>
 
+  <h2 class="proof-h" id="proof-h">See the proof</h2>
+
   <section class="panel" aria-labelledby="postings-h">
     <h2 id="postings-h">Each credit, row by row</h2>
     <p class="note">Rows that need attention come first. You can change a credited customer or amount here, then press Check.</p>
@@ -66,12 +70,12 @@
       <div>
         <label for="run-select" class="field-label">Deposits (read-only)</label>
         <select id="run-select"></select>
-        <p id="evidence-label" class="tag"></p>
+        <p id="evidence-label" class="label"></p>
         <p id="evidence-note" class="note"></p>
       </div>
       <div>
         <span class="field-label">Customer credits being checked</span>
-        <p id="journal-label" class="tag"></p>
+        <p id="journal-label" class="label"></p>
         <p id="journal-note" class="note"></p>
       </div>
     </div>
