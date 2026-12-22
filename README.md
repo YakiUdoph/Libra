@@ -225,6 +225,8 @@ This is a JSON array, up to 64,000 bytes and 200 rows:
 
 ## Repository map
 
+How the parts fit together, how a deposit is checked and the known limits: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 | File | Role |
 |---|---|
 | `check.mjs` | The shared checker: evidence validation, trusted route binding, row findings, exact serialization |

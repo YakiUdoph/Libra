@@ -28,7 +28,7 @@ Each run used a fresh CDPOOL asset contract as a receiving address. Transfers us
 
 ## Scope and residual risk
 
-The original temporary environment was reset. Run 1 and 2 manifest parameters were reconstructed from the session, and evidence and journals re-fetched by original hash. Run 3 is fresh and used the packaged scripts. No signing material is retained. An earlier interrupted setup and its hash are documented separately in PROGRESS.
+The original temporary environment was reset. Run 1 and 2 manifest parameters were reconstructed from the session, and evidence and journals re-fetched by original hash. Run 3 is fresh and used the packaged scripts. No signing material is retained. An earlier interrupted setup is not part of this evidence.
 
 The checker assumes two controlled deposits, one transfer per transaction, a trustworthy routing map, a single page of RPC evidence, and a known contract. It does not handle arbitrary payment batches or prove who owns an account. Node checks transfer events. Python reads the transaction inputs for these specific direct contract calls. Both are controlled by this experiment and depend on the same network. Terminal output uses integer stroops. The replay checks consistency and cannot repair any ledger.
 
