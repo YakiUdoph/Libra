@@ -34,12 +34,12 @@ function renderSources(){
   let deposits,credits;
   if(isRun()){
     deposits=RUN_LABEL[run().meta.kind];ev.textContent=deposits;en.textContent=run().meta.note;credits='made-up customers A and B';
-    $('import-note').textContent='Import a credits file for this run (a JSON array of hash, customer and units). It is read in this tab and never uploaded. Importing a wallet scan switches to the wallet check.';
+    $('import-note').textContent='For this run, import one credits file. Read in this tab, never uploaded.';
   }else{
     if(state.evidenceSource==='imported'){ev.textContent='Imported scan';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
     else{ev.textContent='Recorded testnet scan';en.textContent=sample().meta.note;deposits='Recorded testnet scan';}
     credits='made-up customers';
-    $('import-note').textContent='Import any of scan.json, envelopes.json, routes.json and your credits file together. Each file is recognized by its contents. Files you leave out keep the current ones. Everything is read in this tab and never uploaded.';
+    $('import-note').textContent='Each file is recognised by its contents; files you leave out stay as they are. Read in this tab, never uploaded.';
   }
   if(state.journalSource==='imported'){jl.textContent='Imported local file';jn.textContent=state.importNames.join(', ')+' · read in this tab only, never uploaded.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.':'');credits='your imported files';}
   else if(state.edited.size){jl.textContent='Local edited copy';jn.textContent='A deliberately edited copy of the made-up '+(isRun()?'reference':'application')+' credits. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.';credits+=', edited copy';}
@@ -203,21 +203,24 @@ function renderRunTables(){
 function renderNext(){
   const r=state.result,original=state.journalSource==='reference'&&state.evidenceSource==='sample'&&!state.edited.size;
   $('next-demo').hidden=true;
-  if(state.stale)return setNext('Step 2 of 3 · Check the edited credits.','btn-compare',STEP_BUTTONS);
+  if(state.stale)return setNext('Press Check to check the edited credits.','btn-compare',STEP_BUTTONS);
   if(original){
     if(state.done){
       $('next-demo').hidden=false;
       return setNext('Done. Libra found wrong credits that the balance check missed. Next: check your own deposits, or choose other deposits above.',null,STEP_BUTTONS);
     }
-    return setNext(isRun()?'Step 1 of 3 · Swap the two customers in a local copy, as a faulty release might.'
-      :'Step 1 of 3 · Swap the customers on two equal deposits in a local copy, as a faulty release might.','btn-swap',STEP_BUTTONS);
+    return setNext(isRun()?'Try it: swap the two customers in a local copy, as a faulty release might, then press Check.'
+      :'Try it: swap the customers on two equal deposits in a local copy, as a faulty release might, then press Check.','btn-swap',STEP_BUTTONS);
   }
   if(state.journalSource==='imported')return setNext('Your files were checked. Press Restore to go back to the recorded deposits.','btn-restore',STEP_BUTTONS);
   const wrong=isRun()?r?.findings?.some(f=>f.row):r?.status==='MISMATCH'&&counts(r).wrong;
   if(r?.status==='MISMATCH'&&wrong&&zeroBalances(r.balances))
-    return setNext('Step 3 of 3 · Libra found the wrong credits; the balance check did not. Press Restore.','btn-restore',STEP_BUTTONS);
-  return setNext('Step 3 of 3 · Press Restore to go back to the original credits.','btn-restore',STEP_BUTTONS);
+    return setNext('Libra found the wrong credits; the balance check did not. Press Restore.','btn-restore',STEP_BUTTONS);
+  return setNext('Press Restore to go back to the original credits.','btn-restore',STEP_BUTTONS);
 }
+
+// Long tables and file formats sit in closed sections; open the one holding el, then move focus there.
+function reveal(el){const d=el.closest('details');if(d)d.open=true;el.scrollIntoView();el.focus();}
 
 // ---------- actions ----------
 function renderAll(){renderSources();renderNext();renderResults();renderFindings();(isRun()?renderRunTables:renderWalletTables)();}
@@ -327,9 +330,13 @@ function init(){
   $('btn-swap').addEventListener('click',swap);
   $('btn-restore').addEventListener('click',()=>restore(true));
   $('btn-import').addEventListener('click',()=>$('file-input').click());
+  $('btn-import-scan').addEventListener('click',()=>$('file-input').click());
   $('file-input').addEventListener('change',e=>{importFiles([...e.target.files]);e.target.value='';});
   $('btn-export').addEventListener('click',exportCopy);
-  $('next-demo').querySelector('a').addEventListener('click',e=>{e.preventDefault();const t=$('how-h');t.scrollIntoView();t.focus();});
+  $('next-demo').querySelector('a').addEventListener('click',e=>{e.preventDefault();reveal($('how-h'));});
+  // A link or address naming something inside a closed section opens that section first.
+  const fromHash=()=>{const t=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(t&&t.closest('details'))reveal(t);};
+  addEventListener('hashchange',fromHash);fromHash();
   restore(false);
 }
 init();

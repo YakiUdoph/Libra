@@ -66,16 +66,16 @@ run1797956179834 13 invalid units INVALID EXPORT
 run1797956179834 14 invalid event INCONCLUSIVE 
 run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
 run1797956179834 PASS 15 offline cases
-✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (66.7933ms)
-✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (22.7123ms)
-✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (32.959ms)
-✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (62.6158ms)
-✔ adjacent routing IDs above 2^53 stay distinct through serialization (17.3685ms)
-✔ expected customer comes from the trusted route map, never from the journal (18.0791ms)
-✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (3.0289ms)
-✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (93.6226ms)
-✔ CLI and engine produce identical findings and documented exit codes (10652.8284ms)
-✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (122.041ms)
+✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (73.641ms)
+✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (20.4493ms)
+✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (49.4867ms)
+✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (72.9728ms)
+✔ adjacent routing IDs above 2^53 stay distinct through serialization (19.9117ms)
+✔ expected customer comes from the trusted route map, never from the journal (19.5111ms)
+✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (3.3372ms)
+✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (104.7353ms)
+✔ CLI and engine produce identical findings and documented exit codes (15848.2522ms)
+✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (102.9339ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -83,22 +83,22 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 13024.1454
-✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (192.9519ms)
-✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (111.6498ms)
-✔ routed-only range is a clean MATCH (98.574ms)
-✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (179.6612ms)
-✔ several deposits in one transaction are matched by event ID, never guessed (157.2439ms)
-✔ missing and duplicate postings are identified (82.3946ms)
-✔ incomplete coverage is INCONCLUSIVE (80.8979ms)
-✔ signed envelopes must agree with events on hash, destination, routing ID and amount (92.7563ms)
-✔ route maps and journals are validated with row-specific reasons (386.9667ms)
-✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (13.2165ms)
-✔ CLI and engine agree; exit codes 0, 1 and 2 (6490.4656ms)
-✔ text memos route to customers; number 123 and text "123" stay separate (75.4125ms)
-✔ a route for one type never catches the other type (68.527ms)
-✔ text routing must agree with the signed envelope in type and value (12.7439ms)
-✔ text route map entries are validated (141.4141ms)
+ℹ duration_ms 18662.9176
+✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (420.2855ms)
+✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (179.293ms)
+✔ routed-only range is a clean MATCH (151.2201ms)
+✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (218.6909ms)
+✔ several deposits in one transaction are matched by event ID, never guessed (168.7874ms)
+✔ missing and duplicate postings are identified (92.6342ms)
+✔ incomplete coverage is INCONCLUSIVE (101.7844ms)
+✔ signed envelopes must agree with events on hash, destination, routing ID and amount (116.6777ms)
+✔ route maps and journals are validated with row-specific reasons (377.4016ms)
+✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (13.157ms)
+✔ CLI and engine agree; exit codes 0, 1 and 2 (8518.3307ms)
+✔ text memos route to customers; number 123 and text "123" stay separate (70.224ms)
+✔ a route for one type never catches the other type (109.7227ms)
+✔ text routing must agree with the signed envelope in type and value (19.9529ms)
+✔ text route map entries are validated (150.5388ms)
 ℹ tests 15
 ℹ suites 0
 ℹ pass 15
@@ -106,34 +106,36 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 10067.291
+ℹ duration_ms 13506.9359
 Built dist/ with runs: run3, run1797956179834, run1, run2
-✔ first page opens on the approved design's question, with no request beyond its own files (1599.7565ms)
-✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (11140.6379ms)
-✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (11188.0917ms)
-✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6970.6033ms)
-✔ first page by keyboard only: the one main button, then See the proof; visible focus (9226.5043ms)
-✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6799.6904ms)
-✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (1173.8911ms)
-✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (1184.0991ms)
-✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (1271.3941ms)
-✔ opens directly from disk with no server (1615.7797ms)
-✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (4759.2337ms)
-✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (16453.8911ms)
-✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1183.9605ms)
-✔ page 2, 5-customer wallet scan: the swap works with no setup (4377.6378ms)
-✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1874.1475ms)
-✔ page 2: text-memo run shows number 123 and text "123" as different routes (1427.1643ms)
-✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (2633.1358ms)
-✔ page 2 keyboard only: swap, check, restore, then the instructions (2129.7967ms)
-✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (3923.2409ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (38262.7652ms)
-✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3906.6741ms)
-ℹ tests 21
+✔ first page opens on the approved design's question, with no request beyond its own files (1447.4632ms)
+✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10881.2475ms)
+✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (11322.2344ms)
+✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6922.6989ms)
+✔ first page by keyboard only: the one main button, then See the proof; visible focus (9079.1056ms)
+✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6740.0836ms)
+✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (1145.1224ms)
+✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (878.6322ms)
+✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (1249.239ms)
+✔ opens directly from disk with no server (1096.0236ms)
+✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (3754.2998ms)
+✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (15771.6431ms)
+✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1345.7687ms)
+✔ page 2, 5-customer wallet scan: the swap works with no setup (3872.6117ms)
+✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (2031.4085ms)
+✔ page 2: text-memo run shows number 123 and text "123" as different routes (1413.5131ms)
+✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (2347.394ms)
+✔ page 2 keyboard only: swap, check, restore, then the instructions (1936.7446ms)
+✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (3457.8712ms)
+✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (3019.2829ms)
+✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (1797.8036ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (36159.6937ms)
+✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3765.5294ms)
+ℹ tests 23
 ℹ suites 0
-ℹ pass 21
+ℹ pass 23
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 134379.6304
+ℹ duration_ms 132664.9828

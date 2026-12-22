@@ -73,6 +73,20 @@ async function tabTo(page,id,limit=80,key='Tab'){
  }
  throw new Error('could not reach #'+id+' by keyboard');
 }
+// Page 2 keeps long tables in closed sections: Tab to a section's title and press Enter, as a keyboard user would.
+async function openByKeyboard(page,section,limit=80){
+ for(let i=0;i<limit;i++){
+  await page.keyboard.press('Tab');
+  if(await page.evaluate(x=>document.activeElement?.tagName==='SUMMARY'&&document.activeElement.parentElement.id===x,section)){
+   await page.keyboard.press('Enter');
+   assert.equal(await page.locator('#'+section).evaluate(d=>d.open),true);return;
+  }
+ }
+ throw new Error('could not reach the title of #'+section+' by keyboard');
+}
+const openAll=page=>page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));
+// Icon requests (favicon, Apple touch icon) depend on the browser; everything else a page loads is listed exactly.
+const own=reqs=>[...new Set(reqs.map(u=>new URL(u).pathname))].filter(p=>!/^\/(favicon\.(ico|svg)|apple-touch-icon\.png)$/.test(p)).sort();
 // First page: what the screen says right now.
 const screen=page=>page.evaluate(()=>{
  const t=s=>document.querySelector(s).textContent;
@@ -124,7 +138,7 @@ test('first page opens on the approved design\'s question, with no request beyon
  assert.equal(await page.locator('main button').count(),1,'one main button');
  assert.deepEqual(await fits(page),[]);
  assert.deepEqual(problems,[]);
- assert.deepEqual(requests.map(u=>new URL(u).pathname).sort(),['/','/app.js','/fonts/Gabarito-latin-var.woff2','/styles.css'],'live.js only on Send');
+ assert.deepEqual(own(requests),['/','/app.js','/fonts/Gabarito-latin-var.woff2','/logo.svg','/styles.css'],'live.js only on Send');
  await page.close();
 });
 
@@ -417,6 +431,7 @@ test('page 2: imported credits files for run 3 use the same checker as the CLI; 
 
 test('page 2 by keyboard: edit one amount on run 3, check; every digit shown',async()=>{
  const {page}=await open(DESKTOP,{},'wallet.html#run3');
+ await openByKeyboard(page,'journal-sec');
  await tabTo(page,'units-0');
  await page.keyboard.press('Control+A');await page.keyboard.type('500000001');await page.keyboard.press('Tab');
  assert.equal(await status(page),'NOT CHECKED');
@@ -462,6 +477,7 @@ test('page 2, 5-customer wallet scan: the swap works with no setup',async()=>{
 test('page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy',async()=>{
  const ctx=await clipContext({width:1280,height:900});
  const {page,problems,requests}=await open({width:1280,height:900},{},'wallet.html#proof-full',ctx);
+ await page.click('#deposits-sec summary');
  assert.equal(await status(page),'MISMATCH');
  assert.match(await text(page,'#status'),/3 deposits with no known customer[\s\S]*Wrong credits: 0[\s\S]*No known customer: 3/);
  assert.equal(await page.locator('#deposits tbody tr').count(),21);
@@ -490,7 +506,7 @@ test('page 2: wrong credits counted apart from deposits with no known customer; 
  await page.click('#deposits button[aria-label="Copy event ID '+last.eventId+'"]');
  assert.equal(await clip(page),last.eventId);
  assert.deepEqual(problems,[]);
- assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/fonts/Gabarito-latin-var.woff2','/styles.css','/wallet-app.js','/wallet.html']);
+ assert.deepEqual(own(requests),['/fonts/Gabarito-latin-var.woff2','/logo.svg','/styles.css','/wallet-app.js','/wallet.html']);
  await ctx.close();
 });
 
@@ -556,6 +572,7 @@ test('page 2 on a 390x760 phone: no sideways scroll, touch targets, readable tex
   const {page,problems}=await open(PHONE,PHONE_OPTS,'wallet.html'+hash);
   await press(page,'#btn-swap',true);await press(page,'#btn-compare',true);
   assert.equal(await status(page),'MISMATCH');
+  await openAll(page); // the tables in the closed sections must fit too
   const r=await page.evaluate(()=>({over:document.documentElement.scrollWidth-document.documentElement.clientWidth,
    small:[...document.querySelectorAll('.steps-bar button,.buttons button')].filter(b=>b.getBoundingClientRect().height<44).length,
    minFont:Math.min(...[...document.querySelectorAll('.check p,.step,.lead,.kv dd,.note')].map(e=>parseFloat(getComputedStyle(e).fontSize)))}));
@@ -563,6 +580,63 @@ test('page 2 on a 390x760 phone: no sideways scroll, touch targets, readable tex
   assert.equal(r.small,0,hash+': buttons at least 44px tall');
   assert.ok(r.minFont>=14,hash+': min font '+r.minFont);
   await page.screenshot({path:SHOTS+'page2-mobile'+(hash==='#run3'?'-run3':'')+'.png'});
+  assert.deepEqual(problems,[]);
+  await page.close();
+ }
+});
+
+test('page 2 starts with three short steps, then the result; tables, details and file formats are closed',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html');
+ assert.deepEqual(await page.locator('.get > li h2').allTextContents(),['1Get your deposits','2Add your customer list and credits','3Press Check']);
+ const top=s=>page.locator(s).evaluate(e=>e.getBoundingClientRect().top+scrollY);
+ const steps=await page.locator('.get').evaluate(e=>e.getBoundingClientRect().bottom+scrollY);
+ assert.ok(steps<await top('#result')&&await top('#result')<await top('#findings-h')&&await top('#findings-h')<await top('#journal-sec'),'steps, then the result, then the closed sections');
+ assert.deepEqual(await page.locator('details').evaluateAll(d=>d.map(x=>[x.id,x.open])),
+  [['journal-sec',false],['deposits-sec',false],['balances-sec',false],['scope-sec',false],['how',false]]);
+ assert.doesNotMatch(await text(page,'#step'),/Step \d of 3/,'the hint does not compete with the three steps');
+ assert.equal(await page.locator('.cmd').evaluateAll(c=>c.filter(x=>/^\s*[.,;]/.test(x.nextSibling?.textContent||'')).length),0,'no stray full stop after a code box');
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#btn-import-scan')]);
+ assert.ok(chooser.isMultiple(),'step 1 opens the file picker');
+ await page.click('#btn-swap');await page.click('#btn-compare');
+ assert.equal(await status(page),'MISMATCH');
+ await page.click('#btn-restore'); // the instructions link appears once the try-out is done
+ await page.click('#next-demo a');
+ assert.equal(await page.locator('#how').evaluate(d=>d.open),true,'the link opens the instructions');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'how-h');
+ const deep=await open(DESKTOP,{},'wallet.html#how-h');
+ assert.equal(await deep.page.locator('#how').evaluate(d=>d.open),true,'an address naming a closed section opens it');
+ assert.deepEqual([...problems,...deep.problems],[]);
+ await deep.page.close();await page.close();
+});
+
+test('logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview',async()=>{
+ const png=f=>{const b=readFileSync(f);assert.equal(b.toString('latin1',1,4),'PNG',f);return [b.readUInt32BE(16),b.readUInt32BE(20)];};
+ assert.deepEqual(png('web/og.png'),[1200,630]);
+ assert.deepEqual(png('web/apple-touch-icon.png'),[180,180]);
+ const ico=readFileSync('web/favicon.ico'),n=ico.readUInt16LE(4),sizes=[];
+ for(let i=0;i<n;i++){const e=6+16*i,off=ico.readUInt32LE(e+12);sizes.push(ico[e]);assert.equal(ico.toString('latin1',off+1,off+4),'PNG');}
+ assert.deepEqual(sizes,[16,32,48]);
+ for(const f of ['logo.svg','favicon.svg']){
+  const colours=[...new Set(readFileSync('web/'+f,'utf8').match(/#[0-9a-f]{6}/gi))].sort();
+  assert.deepEqual(colours,['#2b3210','#b4cb50'],f+': olive and avocado only');
+ }
+ for(const path of ['','wallet.html']){
+  const {page,problems}=await open(DESKTOP,{},path);
+  const logo=await page.locator('header .logo').evaluate(l=>{const i=l.querySelector('img'),r=i.getBoundingClientRect();
+   return {text:l.textContent,src:i.getAttribute('src'),alt:i.alt,loaded:i.complete&&i.naturalWidth>0,w:Math.round(r.width)};});
+  assert.deepEqual(logo,{text:'Libra',src:'logo.svg',alt:'',loaded:true,w:logo.w},path);
+  assert.ok(logo.w>=20&&logo.w<=32,'logo sized to the name: '+logo.w);
+  const links=await page.locator('link[rel~="icon"],link[rel="apple-touch-icon"]').evaluateAll(l=>l.map(x=>x.rel+' '+x.getAttribute('href')));
+  assert.deepEqual(links,['icon favicon.ico','icon favicon.svg','apple-touch-icon apple-touch-icon.png']);
+  for(const f of ['favicon.ico','favicon.svg','apple-touch-icon.png','og.png']){
+   const r=await page.request.get(URL_+f);assert.equal(r.status(),200,f);
+  }
+  if(!path){
+   const meta=await page.locator('meta[property^="og:"],meta[name="twitter:card"]').evaluateAll(m=>Object.fromEntries(m.map(x=>[x.getAttribute('property')||x.name,x.content])));
+   assert.equal(meta['og:image'],'og.png');assert.equal(meta['og:image:width'],'1200');assert.equal(meta['og:image:height'],'630');
+   assert.equal(meta['og:title'],'Libra · did everyone get their own money?');assert.equal(meta['twitter:card'],'summary_large_image');
+   assert.deepEqual(await fits(page),[],'the first page still fits with the logo');
+  }
   assert.deepEqual(problems,[]);
   await page.close();
  }
@@ -591,6 +665,7 @@ test('accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at ever
    await run(p,path+' '+name+' before');
    await p.click('#btn-swap');await p.click('#btn-compare');
    await run(p,path+' '+name+' after');
+   await openAll(p);await run(p,path+' '+name+' sections open');
    await p.close();
   }
  }

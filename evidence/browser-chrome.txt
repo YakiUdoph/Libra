@@ -1,29 +1,31 @@
-✔ first page opens on the approved design's question, with no request beyond its own files (1601.1712ms)
-✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10718.8528ms)
-✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10952.1579ms)
-✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6591.9919ms)
-✔ first page by keyboard only: the one main button, then See the proof; visible focus (8921.5123ms)
-✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6078.1985ms)
-✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (832.1167ms)
-✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (820.8101ms)
-✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (1154.9924ms)
-✔ opens directly from disk with no server (1150.2852ms)
-✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (3327.5642ms)
-✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (15273.4445ms)
-✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1060.3536ms)
-✔ page 2, 5-customer wallet scan: the swap works with no setup (4830.2532ms)
-✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1595.3925ms)
-✔ page 2: text-memo run shows number 123 and text "123" as different routes (1090.5585ms)
-✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (1745.7283ms)
-✔ page 2 keyboard only: swap, check, restore, then the instructions (1360.4257ms)
-✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (2886.188ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (34065.3499ms)
-✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3679.9627ms)
-ℹ tests 21
+✔ first page opens on the approved design's question, with no request beyond its own files (1462.2926ms)
+✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10782.5127ms)
+✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (11018.024ms)
+✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6596.8507ms)
+✔ first page by keyboard only: the one main button, then See the proof; visible focus (9000.7984ms)
+✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6488.174ms)
+✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (965.3806ms)
+✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (1093.879ms)
+✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (1218.0858ms)
+✔ opens directly from disk with no server (986.199ms)
+✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (3570.3819ms)
+✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (15213.1775ms)
+✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (958.1017ms)
+✔ page 2, 5-customer wallet scan: the swap works with no setup (3998.5675ms)
+✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1834.1219ms)
+✔ page 2: text-memo run shows number 123 and text "123" as different routes (1121.1516ms)
+✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (2144.1682ms)
+✔ page 2 keyboard only: swap, check, restore, then the instructions (1587.7326ms)
+✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (2981.0485ms)
+✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (2851.1356ms)
+✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (1477.2993ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (35199.209ms)
+✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3733.5773ms)
+ℹ tests 23
 ℹ suites 0
-ℹ pass 21
+ℹ pass 23
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 120732.3213
+ℹ duration_ms 127475.99

@@ -25,7 +25,7 @@ Libra checks a wallet's customer-credit journal against the deposits Stellar tes
   Each reader writes its files once and never overwrites them.
 - **Testnet scripts that send transactions:** `live.mjs` and `experiments/` (Node), and `web/live.js` (the browser demo). They use throwaway accounts funded by Friendbot and keep the signing key in memory only.
 - **Command line:** `trial.mjs` (two-customer runs) and `wallet-check.mjs` (wallet scans). Both exit with 0 for MATCH, 1 for MISMATCH, and 2 for anything that cannot be checked.
-- **Browser:** `build.mjs` bundles the checker, the recorded evidence and `web/` into `dist/` with esbuild. `start.mjs` rebuilds only when an input changes, then serves `dist/` on 127.0.0.1.
+- **Browser:** `build.mjs` bundles the checker, the recorded evidence and `web/` into `dist/` with esbuild. `start.mjs` rebuilds only when an input changes, then serves `dist/` on 127.0.0.1. `vercel.json` lets Vercel build and serve the same `dist/` with no settings. `make-icons.mjs` draws the logo, favicon and link preview from the scale.
   - `web/index.html` with `app.js` is the demo page (two customers, live or recorded deposits).
   - `web/wallet.html` with `wallet-app.js` is "Check your own deposits" (all recorded runs and scans, imports, edits, export).
   - `web/ui.js` holds shared helpers.

@@ -6,12 +6,23 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Libra · did everyone get their own money?</title>
-<link rel="icon" href="data:,">
+<meta name="description" content="Libra checks each Stellar testnet deposit against the customer it was credited to, and finds wrong credits even when every balance matches.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Libra · did everyone get their own money?">
+<meta property="og:description" content="Libra checks each Stellar deposit against the customer it was credited to, and finds wrong credits even when every balance matches.">
+<meta property="og:image" content="og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Did everyone get their own money? Libra, beside a level scale with coin A and coin B.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/Gabarito-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body class="demo">
-<header class="bar"><p class="logo">Libra</p><a href="wallet.html" id="own">Check your own deposits</a></header>
+<header class="bar"><p class="logo"><img src="logo.svg" alt="" width="28" height="28">Libra</p><a href="wallet.html" id="own">Check your own deposits</a></header>
 <main>
  <div class="copy">
   <noscript><p>Libra needs JavaScript to send the test deposits and run the check in this tab.</p></noscript>

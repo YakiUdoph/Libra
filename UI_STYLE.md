@@ -51,10 +51,18 @@ Never show a result by colour alone: there is always a word and a ✓ or ✕. Te
 - With `prefers-reduced-motion: reduce`, coins, beam and tags move to their new places at once.
 - No other motion: no fades, spinners or hover transitions.
 
+## Logo and icons
+
+- The logo is the first page's level scale (beam, post, base and two pans) drawn in avocado (`#B4CB50`) on an olive (`#2B3210`) tile with rounded corners. It sits beside the name Libra in both page headers, at the height of the name, and is decorative there (empty alt text: the name is the text).
+- The favicon is the same scale redrawn on whole pixels of a 16 px grid (no strings), so it stays clear at 16 px. The Apple touch icon is full-bleed at 180 px. The 1200×630 link preview says "Did everyone get their own money?" beside the scale, with a coin for A and for B.
+- `make-icons.mjs` makes all of them from one drawing. Run it again after changing the drawing; its outputs are committed.
+
 ## Page 2: check your own deposits
 
-- The same colours, typeface, buttons, links and footer bar. Paper cards on the sun-green page hold the selector, the step bar, the tables and the instructions; the two results use the first page's result cards.
-- It has the run selector, file import, export and row editing, for both the wallet scans and the demo's two-customer runs.
+- The same colours, typeface, buttons, links and footer bar.
+- It starts with three numbered steps in paper cards: **1 Get your deposits** (the selector, or import a scan), **2 Add your customer list and credits** (import or export), **3 Press Check** (the step bar). Then the two results, using the first page's result cards, and what needs attention.
+- Long tables (editable credits, every deposit, balances), how the deposits were read, and file formats and commands are in closed sections, marked + and − and opened with a click, Enter or Space. A link or address that names something inside a closed section opens it.
+- No full stop after a code box.
 
 ## Words and behaviour
 

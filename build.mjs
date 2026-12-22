@@ -22,7 +22,14 @@ await build({entryPoints:{app:'web/app.js','wallet-app':'web/wallet-app.js'},bun
  outdir:'dist',legalComments:'linked',logLevel:'warning'});
 await build({entryPoints:{live:'web/live.js'},bundle:true,minify:true,format:'iife',globalName:'LibraLive',platform:'browser',
  target:['es2022'],outdir:'dist',legalComments:'linked',logLevel:'warning'});
-for(const f of ['index.html','wallet.html','styles.css'])copyFileSync('web/'+f,'dist/'+f);
+for(const f of ['wallet.html','styles.css','logo.svg','favicon.svg','favicon.ico','apple-touch-icon.png','og.png'])copyFileSync('web/'+f,'dist/'+f);
+// Link previews need an absolute image address. On Vercel the production domain is known at build time; elsewhere the
+// relative address stays (fine for browsers, ignored by some link-preview crawlers).
+const site=process.env.VERCEL_PROJECT_PRODUCTION_URL;
+if(site&&!/^[a-z0-9.-]+$/i.test(site))throw new Error('unexpected VERCEL_PROJECT_PRODUCTION_URL');
+const index=readFileSync('web/index.html','utf8');
+writeFileSync('dist/index.html',site?index.replace('<meta property="og:image" content="og.png">',
+ '<meta property="og:image" content="https://'+site+'/og.png">\n<meta property="og:url" content="https://'+site+'/">'):index);
 mkdirSync('dist/fonts',{recursive:true});
 for(const f of ['Gabarito-latin-var.woff2','Gabarito-OFL.txt'])copyFileSync('web/fonts/'+f,'dist/fonts/'+f);
 console.log('Built dist/ with runs:',runs.map(r=>r.dir).join(', '));
