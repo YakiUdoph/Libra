@@ -1,0 +1,15 @@
+# Fresh clone: npm ci && npm start, 2026-12-22T17:14Z, v26.15.0, npm 11.21.3, Windows 11
+# git clone --branch libra-build (commit 70414ed) into an empty folder; no dist/ before start
+$ npm ci --no-audit --no-fund
+added 44 packages (npm 11 prints an install-scripts notice for esbuild; esbuild works through its platform package)
+$ PORT=4310 npm start
+Building dist/ ...
+Built dist/ with runs: run3, run1797956179834, run1, run2
+Libra on http://127.0.0.1:4310/  (first screen: run 3 · wallet check: http://127.0.0.1:4310/wallet.html#proof)  Ctrl+C to stop.
+# HTTP checks
+200 /  ·  200 /wallet.html  ·  200 /app.js  ·  200 /wallet-app.js  ·  200 /styles.css
+# Edge, driven by playwright-core against that server
+first screen: MATCH
+click 'Open the 5-customer proof run and try the swap →' → wallet.html#proof: 5-customer proof run · 18 routed deposits · MATCH
+Swap two equal deposits, Compare → MISMATCH: 2 journal rows and 0 deposits need attention. Every customer balance still matches.
+# Server stopped by its task id.
