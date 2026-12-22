@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Libra · find deposits credited to the wrong customer</title>
+<title>Libra · prove each deposit reached the right customer</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/Inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -15,24 +15,26 @@
 <header class="top">
   <div class="wrap">
     <p class="brand">Libra</p>
-    <h1>Every balance adds up. A customer is still wrong.</h1>
-    <p class="problem" id="problem">When two equal deposits are credited to the wrong customers, a balance check passes. Libra checks each deposit against the customer it was credited to.</p>
+    <h1>Give every customer their own Stellar deposit address, and prove each deposit reached the right person.</h1>
+    <p class="problem" id="problem">Balances can add up while two customers' deposits are swapped. Libra checks every deposit against the customer it was credited to.</p>
     <p class="context" id="context"></p>
   </div>
 </header>
 
 <main class="wrap" id="main">
-  <noscript><p class="panel warn">Libra needs JavaScript to run the check in this tab. Nothing is sent over the network.</p></noscript>
+  <noscript><p class="panel warn">Libra needs JavaScript to run the check in this tab.</p></noscript>
 
   <section class="panel next" aria-labelledby="next-h">
     <h2 id="next-h" class="sr-only">Next step</h2>
     <p id="step" class="step"></p>
     <div class="steps-bar">
+      <button type="button" id="btn-send">Send two real test deposits</button>
+      <button type="button" id="btn-recorded" hidden>Use the recorded testnet run (19 Dec 2026)</button>
       <button type="button" id="btn-swap">Swap customers</button>
       <button type="button" id="btn-compare">Check</button>
       <button type="button" id="btn-restore">Restore</button>
     </div>
-    <p id="next-demo" class="next-demo" hidden><a class="button primary" href="wallet.html#proof">Try the 5-customer demo →</a></p>
+    <ol id="live-progress" class="progress" aria-label="Live run progress" hidden></ol>
   </section>
 
   <section class="panel result" id="result" tabindex="-1" aria-labelledby="result-h">
@@ -45,6 +47,12 @@
       <figcaption id="flow-cap" class="note"></figcaption>
       <div id="flow"></div>
     </figure>
+  </section>
+
+  <section class="panel" aria-labelledby="addr-h">
+    <h2 id="addr-h">Each customer's own deposit address, on one contract</h2>
+    <p id="addr-note" class="note"></p>
+    <dl id="addr-list" class="addr-list"></dl>
   </section>
 
   <h2 class="proof-h" id="proof-h">See the proof</h2>
@@ -84,8 +92,8 @@
       <button type="button" id="btn-export">Export this copy</button>
       <input type="file" id="file-input" accept=".json,application/json" hidden>
     </div>
-    <p class="note">Edits change only a copy in this browser tab. The deposits and the original files never change. No wallet, account or network connection is used.</p>
-    <p class="note"><a href="wallet.html#proof">5-customer demo, text memos, and checking your own deposits →</a></p>
+    <p class="note">Edits change only a copy in this browser tab. The deposits and the original files never change. Only "Send two real test deposits" connects to Stellar testnet; nothing else on this page uses the network.</p>
+    <p class="note"><a href="wallet.html">Check your own testnet deposits (separate page) →</a></p>
   </section>
 
   <section class="panel" aria-labelledby="format-h">
@@ -100,7 +108,7 @@
 
 <footer class="wrap foot">
   <p id="timer" class="note"></p>
-  <p class="note">Libra is a testnet consistency check. It does not move funds, correct real books or prove account ownership.</p>
+  <p class="note">Libra is a testnet check. The live demo sends only test XLM, from a throwaway testnet account made in this tab. Libra does not move real funds, correct real books or prove account ownership.</p>
   <div id="announce" class="sr-only" aria-live="polite"></div>
 </footer>
 <script src="app.js"></script>

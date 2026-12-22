@@ -1,35 +1,43 @@
-// Libra first screen. Runs the shared check.mjs locally against embedded evidence. No network requests.
+// Libra first screen. Runs the shared check.mjs in this tab against embedded testnet evidence, or against a
+// live run: "Send two real test deposits" loads live.js, which sends two deposits from a throwaway testnet
+// account and reads them back. Nothing else on the page uses the network.
 // Order on screen: the problem, the next step, the two results (balance check and Libra's deposit check)
-// with a drawing of which deposit was credited to which customer, then the details.
+// with a drawing of which deposit was credited to which customer, each customer's address, then the details.
 import {check,serialize,parseJournalText,LIMITS} from '../check.mjs';
 import RUNS from './generated/runs.js';
-import {$,h,s,clone,announce,xlm,signed,stroops,ident,kv,download,setNext,checkBox,plural,list,rowsByTitle,SAY} from './ui.js';
+import {$,h,s,clone,announce,xlm,signed,stroops,ident,kv,download,setNext,checkBox,plural,list,rowsByTitle,copyText,SAY,EXPLORER} from './ui.js';
 
 const t0=performance.now();
 
-const state={run:0,source:'reference',journal:null,importName:null,edited:new Set(),result:null,stale:false,timed:null,done:false,sawEditCheck:false};
+const state={run:0,source:'reference',journal:null,importName:null,edited:new Set(),result:null,stale:false,timed:null,done:false,sawEditCheck:false,
+  // live run: phase idle | running | done | stopped. noResend is set after an uncertain result and never cleared.
+  live:{phase:'idle',steps:{},current:null,addresses:null,stop:null,offer:false,noResend:false}};
 const run=()=>RUNS[state.run];
-const STEP_BUTTONS=['btn-swap','btn-compare','btn-restore'];
+const STEP_BUTTONS=['btn-send','btn-swap','btn-compare','btn-restore','btn-recorded'];
+const KIND_LABEL={replay:'Recorded testnet replay',fresh:'Fresh testnet run',live:'Live testnet run from this tab'};
 const zeroBalances=b=>b&&Object.values(b).every(x=>x.difference===0n);
 
 // ---------- context and sources ----------
 function renderSources(){
-  const r=run(),fresh=r.meta.kind==='fresh';
-  $('evidence-label').textContent=fresh?'Fresh testnet run':'Recorded testnet replay';
+  const r=run(),live=r.meta.kind==='live';
+  $('evidence-label').textContent=KIND_LABEL[r.meta.kind];
   $('evidence-note').textContent=r.meta.note;
   const j=$('journal-label'),n=$('journal-note');
-  let credits='made-up customers A and B';
+  let credits=live?'credits written by this page':'made-up customers A and B';
   if(state.source==='imported'){
     j.textContent='Imported local file';credits='your imported credits file';
     n.textContent=state.importName+' · read in this tab only, never uploaded.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort().join(', ')+'.':'');
   }else if(state.source==='edited'||state.edited.size){
-    j.textContent='Local edited copy';credits='made-up customers A and B, edited copy';
-    n.textContent='A deliberately edited copy of the made-up reference credits. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort().join(', ')+'.';
+    j.textContent='Local edited copy';credits+=', edited copy';
+    n.textContent='A deliberately edited copy of the '+(live?'credits this page wrote':'made-up reference credits')+'. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort().join(', ')+'.';
+  }else if(live){
+    j.textContent='Credits written by this page';
+    n.textContent='Written by this page for the two deposits it sent: the deposit to customer A\'s address credited to A, the one to B\'s address credited to B. Unedited.';
   }else{
     j.textContent='Made-up reference credits';
     n.textContent='Made-up customers A and B, credited from the testnet transactions by journal.py. Unedited.';
   }
-  $('context').textContent=(fresh?'Fresh testnet run':'Recorded testnet replay')+' · '+credits+' · runs only in this tab';
+  $('context').textContent=KIND_LABEL[r.meta.kind]+' · '+credits+' · checked in this tab';
 }
 
 // ---------- the two results ----------
@@ -196,24 +204,75 @@ function renderEvidence(){
 
 // ---------- next step: highlight only the next useful button ----------
 function renderNext(){
-  const res=state.result,original=state.source==='reference'&&!state.edited.size;
-  $('next-demo').hidden=true;
-  if(state.stale)return setNext('Step 2 of 3 · Check the edited credits.','btn-compare',STEP_BUTTONS);
+  const L=state.live,res=state.result,original=state.source==='reference'&&!state.edited.size,busy=L.phase==='running';
+  $('btn-send').disabled=busy||L.noResend;
+  for(const id of ['btn-swap','btn-compare','btn-restore','btn-import','btn-export','run-select'])$(id).disabled=busy;
+  if(busy)return setNext('Sending two real test deposits on Stellar testnet. This takes about half a minute.',null,STEP_BUTTONS);
+  $('btn-send').hidden=L.offer;$('btn-recorded').hidden=!L.offer;
+  if(L.offer)return setNext(stopText(),'btn-recorded',STEP_BUTTONS);
+  if(state.stale)return setNext('Step 3 of 4 · Check the edited credits.','btn-compare',STEP_BUTTONS);
   if(original){
-    if(state.done){
-      $('next-demo').hidden=false;
-      return setNext('Done. Libra caught a swap that the balance check missed. Next: the same check with 5 customers, memos and four deposits in one transaction.',null,STEP_BUTTONS);
-    }
-    return setNext('Step 1 of 3 · Swap the two customers in a local copy, as a faulty release might.','btn-swap',STEP_BUTTONS);
+    if(state.done)return setNext('Done. Libra found the swapped credits; the balance check did not.',null,STEP_BUTTONS);
+    if(L.phase==='idle')return setNext('Step 1 of 4 · Send one real test deposit to each customer\'s address on Stellar testnet.','btn-send',STEP_BUTTONS);
+    return setNext('Step 2 of 4 · Swap the two customers in a local copy, as a faulty release might.','btn-swap',STEP_BUTTONS);
   }
   if(state.source==='imported')return setNext('Your file was checked. Press Restore to go back to the original credits.','btn-restore',STEP_BUTTONS);
   if(res?.status==='MISMATCH'&&zeroBalances(res.balances))
-    return setNext('Step 3 of 3 · Libra found the wrong credits; the balance check did not. Press Restore.','btn-restore',STEP_BUTTONS);
-  return setNext('Step 3 of 3 · Press Restore to go back to the original credits.','btn-restore',STEP_BUTTONS);
+    return setNext('Step 4 of 4 · Libra found the wrong credits; the balance check did not. Press Restore.','btn-restore',STEP_BUTTONS);
+  return setNext('Step 4 of 4 · Press Restore to go back to the original credits.','btn-restore',STEP_BUTTONS);
+}
+
+// ---------- live run: progress, stop message, addresses ----------
+const LIVE_STEPS=[['network','Reach Stellar testnet'],['account','Make a throwaway testnet account (Friendbot gives it test XLM)'],
+  ['deploy','Set up the receiving contract'],['A','Send 50 XLM to customer A\'s address'],['B','Send 50 XLM to customer B\'s address'],
+  ['read','Read both deposits back from the ledger']];
+const txLink=(hash,label,shown='transaction '+hash.slice(0,8)+'… ↗')=>h('a',{href:EXPLORER+hash,target:'_blank',rel:'noopener noreferrer',
+  'aria-label':'Open the '+label+' transaction '+hash.slice(0,10)+' on stellar.expert testnet explorer (new tab)'},shown);
+function renderProgress(){
+  const L=state.live,box=$('live-progress');
+  window.__libraLive={phase:L.phase,stop:L.stop?.kind??null,noResend:L.noResend,hashes:['deploy','A','B'].map(k=>L.steps[k]?.hash??null)};
+  box.hidden=L.phase==='idle';
+  if(L.phase==='done'){
+    box.replaceChildren(h('li',{class:'done summary-line'},h('span',{class:'icon','aria-hidden':'true'},'✓'),
+      h('span',{},'Both confirmed:'),txLink(L.steps.A.hash,'deposit to customer A','Deposit A ↗'),h('span',{},'·'),txLink(L.steps.B.hash,'deposit to customer B','Deposit B ↗')));
+    return;
+  }
+  const ICON={done:'✓',active:'…',sent:'…',stop:'✗',uncertain:'?'};
+  box.replaceChildren(...LIVE_STEPS.filter(([k])=>L.phase==='running'||L.steps[k]).map(([k,label])=>{
+    const st=L.steps[k]??{};
+    return h('li',{class:st.state??'todo'},h('span',{class:'icon','aria-hidden':'true'},ICON[st.state]??'·'),h('span',{},label),
+      st.hash?h('span',{},txLink(st.hash,label.toLowerCase())):null,
+      st.state==='sent'?h('span',{},'waiting for the ledger'):st.state==='uncertain'?h('span',{},'not confirmed · not sent again'):null);
+  }));
+}
+// The stop message, shown as the step text while the recorded run is offered. The unconfirmed
+// transaction's link stays in the progress list.
+function stopText(){
+  const st=state.live.stop,parts=[st.message];
+  if(st.kind==='unavailable')parts.push('No deposit was sent.');
+  if(st.kind==='failed')parts.push(st.confirmed+' of 3 transactions were confirmed. Nothing is waiting to be applied.');
+  if(st.kind==='uncertain')parts.push(st.confirmed+' of 3 transactions were confirmed before it.');
+  return parts.join(' ');
+}
+const plainId=(value,label)=>h('span',{class:'idline'},h('span',{class:'addr'},value),
+  h('button',{type:'button',class:'small','aria-label':'Copy '+label,onclick:()=>copyText(value,label)},'Copy'));
+function renderAddresses(){
+  const L=state.live,r=run();
+  let pool=r.input.pool,routes=r.routes,note;
+  if(r.meta.kind==='live')note='Made in this tab for your live run. One contract receives both deposits; each W address is that contract plus the customer\'s routing ID.';
+  else if(L.addresses&&(L.phase==='running'||L.offer)){
+    ({pool,routes}=L.addresses);
+    note='Made in this tab for the live run'+(L.phase==='running'?'.':', which did not finish.')+' One contract receives both deposits; each W address is that contract plus the customer\'s routing ID.';
+  }else note=KIND_LABEL[r.meta.kind]+'. One contract received both deposits; each W address is that contract plus the customer\'s routing ID.'+
+    (L.phase==='idle'?' "Send two real test deposits" makes a new contract and two new addresses.':'');
+  $('addr-note').textContent=note;
+  $('addr-list').replaceChildren(h('dt',{},'Contract'),h('dd',{},plainId(pool,'receiving contract')),
+    ...routes.flatMap(x=>[h('dt',{},'Customer '+x.customer),h('dd',{},plainId(x.w,'deposit address for customer '+x.customer),
+      h('span',{class:'note'},'routing ID '+x.id+' · '+xlm(x.units)))]));
 }
 
 // ---------- actions ----------
-function renderAll(){renderSources();renderNext();renderResults();renderFlow();renderPostings();}
+function renderAll(){renderSources();renderNext();renderProgress();renderResults();renderFlow();renderAddresses();renderPostings();}
 function markEdited(i){
   state.edited.add(i+1);
   if(state.source==='reference')state.source='edited';
@@ -233,6 +292,7 @@ function compare(){
   announce('Result: '+SAY[state.result.status]+(state.result.findings?.length?', '+plural(state.result.findings.length,'finding','findings'):''));
 }
 function swap(){
+  state.live.offer=false;
   state.journal.forEach((row,i)=>{if(row.customer==='A'||row.customer==='B'){row.customer=row.customer==='A'?'B':'A';state.edited.add(i+1);}});
   if(state.source==='reference')state.source='edited';
   state.stale=true;renderAll();announce('Customers swapped in the local copy. Next: press Check.');
@@ -259,15 +319,61 @@ function importFile(file){
     compare();$('result').focus();
   },()=>fail('The file could not be read.'));
 }
+// ---------- live run ----------
+function loadLive(){
+  if(window.LibraLive)return Promise.resolve(window.LibraLive);
+  return new Promise((ok,no)=>{const sc=h('script',{src:'live.js'});sc.onload=()=>ok(window.LibraLive);sc.onerror=()=>{sc.remove();no(new Error('live.js'));};document.head.append(sc);});
+}
+function fillRuns(){
+  const PREFIX={fresh:'Fresh · ',replay:'Replay · ',live:'Live · '};
+  $('run-select').replaceChildren(...RUNS.map((r,i)=>h('option',{value:i},PREFIX[r.meta.kind]+r.meta.title)));
+  $('run-select').value=String(state.run);
+}
+function useRun(i){state.live.offer=false;state.run=i;fillRuns();state.done=false;state.sawEditCheck=false;renderEvidence();restore(false);}
+async function send(){
+  const L=state.live;
+  if(L.phase==='running'||L.noResend)return;
+  Object.assign(L,{phase:'running',steps:{},current:null,addresses:null,stop:null,offer:false});
+  renderAll();announce('Sending two real test deposits on Stellar testnet.');
+  const stop=e=>{
+    const kind=e?.kind??'uncertain';
+    L.phase='stopped';L.offer=true;
+    L.stop={kind,message:e?.kind?e.message:'The live run stopped unexpectedly. Libra will not send anything again.',confirmed:e?.confirmed??0,hash:e?.hash,hashes:e?.hashes};
+    if(kind==='uncertain')L.noResend=true;
+    const at=e?.step??L.current;
+    if(at&&L.steps[at]?.state!=='done')L.steps[at]={...L.steps[at],state:kind==='uncertain'?'uncertain':'stop'};
+    renderAll();announce(stopText()+' You can use the recorded testnet run instead.');
+  };
+  let mod;
+  try{mod=await loadLive();}catch{return stop({kind:'unavailable',message:'The live demo could not be loaded.',confirmed:0});}
+  try{
+    const r=await mod.run(ev=>{
+      if(ev.step==='addresses')L.addresses={pool:ev.pool,routes:ev.routes};
+      else{L.steps[ev.step]={...L.steps[ev.step],...ev};if(ev.state==='active')L.current=ev.step;}
+      renderProgress();renderAddresses();
+    });
+    const old=RUNS.findIndex(x=>x.meta.kind==='live');
+    if(old>=0)RUNS.splice(old,1);
+    RUNS.push(r);L.phase='done';
+    useRun(RUNS.length-1);
+    announce('Both deposits confirmed and read back. Result: '+SAY[state.result.status]+'.');
+  }catch(e){stop(e);}
+}
+function useRecorded(){
+  const L=state.live;L.offer=false;
+  useRun(RUNS.findIndex(x=>x.meta.kind==='replay'));
+  announce('Using the recorded testnet replay. Next: Swap customers.');
+}
 function exportCopy(){
   download(run().meta.dir+'-working-copy.json',state.journal);
   announce('Copy exported. Check it with node trial.mjs '+run().meta.dir+' '+run().meta.dir+'-working-copy.json --text');
 }
 
 function init(){
-  const sel=$('run-select');
-  RUNS.forEach((r,i)=>sel.append(h('option',{value:i},(r.meta.kind==='fresh'?'Fresh · ':'Replay · ')+r.meta.title)));
-  sel.addEventListener('change',()=>{state.run=Number(sel.value);state.done=false;state.sawEditCheck=false;renderEvidence();restore(false);});
+  const sel=$('run-select');fillRuns();
+  sel.addEventListener('change',()=>useRun(Number(sel.value)));
+  $('btn-send').addEventListener('click',send);
+  $('btn-recorded').addEventListener('click',useRecorded);
   $('btn-compare').addEventListener('click',compare);
   $('btn-swap').addEventListener('click',swap);
   $('btn-restore').addEventListener('click',()=>restore(true));

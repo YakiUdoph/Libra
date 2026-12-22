@@ -4,7 +4,9 @@ Libra itself is released under the MIT License ([LICENSE](LICENSE)). The compone
 
 | Component | Version | License | Use |
 |---|---|---|---|
-| @stellar/stellar-sdk (JavaScript) | 17.5.0 | Apache-2.0 | XDR decoding, address encoding (bundled into dist/app.js via the `/base` entry); RPC in live.mjs and read.mjs |
+| @stellar/stellar-sdk (JavaScript) | 17.5.0 | Apache-2.0 | XDR decoding, address encoding (bundled into dist/app.js via the `/base` entry); RPC in live.mjs and read.mjs ; RPC client bundled into dist/live.js (the browser live demo) via the `/rpc` entry |
+| feaxios | 0.0.23 | MIT | Fetch-based HTTP client used by the SDK's RPC entry (bundled into dist/live.js) |
+| uint8array-extras | 1.6.0 | MIT | Dependency of the SDK (bundled into dist/live.js) |
 | @stellar/js-xdr | 5.0.0 | Apache-2.0 | Dependency of the SDK (bundled) |
 | @noble/ed25519, @noble/hashes | 3.3.0, 2.5.1 | MIT | Dependencies of the SDK (bundled). Notice kept in dist/app.js.LEGAL.txt |
 | @exodus/bytes, bignumber.js and other transitive SDK dependencies | see package-lock.json | MIT / Apache-2.0 | Dependencies of the SDK |

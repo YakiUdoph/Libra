@@ -6,6 +6,29 @@ A Stellar wallet or exchange receives deposits for many customers at one address
 
 **Libra finds those rows.** It compares the deposits confirmed on Stellar with the wallet's customer-credit journal, deposit by deposit, and names each row posted to the wrong customer, with the wrong amount, twice, or not at all, even when every balance matches.
 
+## One contract, a million deposit addresses
+
+The organisers' idea "One contract, a million deposit addresses" points at a Stellar feature: a **W address** is one receiving contract plus a 64-bit routing ID, so a single contract can give every customer an address of their own (up to 2^64 IDs, with no account or trustline per customer). The money for every customer lands in that one contract. That is the convenience, and it is also the risk Libra checks: the contract's balance, and every customer total, can be right while two customers' deposits are credited the wrong way round. Only a check of each deposit's routing ID against the customer it was credited to shows it.
+
+Libra's first page shows this on Stellar testnet, live, in the browser:
+
+- **Customers A and B each get their own W address on one contract.** Press **Send two real test deposits**: the page makes a throwaway testnet account (key in memory only), sets up a new receiving contract, works out both W addresses, sends 50 test XLM to each, and reads both deposits back from testnet RPC (transfer events) and Horizon (signed transactions).
+- **The check passes, then catches a swap.** Libra matches each deposit to its customer by routing ID. Swap the two credits in a local copy and the balance check still passes, while Libra names both rows as wrong. Restore and it passes again.
+
+**What has been shown (22 Dec 2026, Stellar testnet):**
+
+| Claim | Evidence |
+|---|---|
+| The browser demo sends two real deposits to two W addresses on one new contract, reads them back and checks them | 7 complete live runs: 5 in Edge (3 desktop, 2 phone-sized), 2 in Chrome (desktop and phone-sized) from a plain static file server. Hashes in [evidence/live-browser-runs.txt](evidence/live-browser-runs.txt) |
+| After a swap, every balance still adds up and Libra reports both credits as wrong | Each of those 7 runs, plus recorded runs 1–3 and the fresh run (`npm test`, `npm run test:fresh`) |
+| An unconfirmed deposit is looked up by its hash and never sent again | `npm run test:live` (3 passes): deposit B's submission is cut off in the browser; the page polls by hash, stops, disables Send and offers the recorded run. In the last of those runs, deposit B returned 404 from Horizon after its 160-second time limit, so it never landed |
+| If testnet is unreachable, the page says so, sends nothing and offers the labelled recorded run | CI browser test, desktop and phone |
+| A routing ID at the top of the range is read exactly | Probe case J: routing ID 18446744073709551615 (u64 max) to a W address ([evidence/ROUTING.md](evidence/ROUTING.md)) |
+
+**Not shown:** a million addresses, or any number beyond what is listed here. Each live run uses 2 W addresses; the most customers in one recorded run is 5, in the 5-customer run, which used M addresses and memos on a G account, not W addresses. There is no timing or cost measurement at scale, nothing on mainnet, and no real wallet or exchange has used Libra. Libra does not create addresses for a real service; the demo's addresses exist only for its throwaway contract.
+
+Seven complete runs passed. Separately, during development two runs stopped about 30 s after Send for a reason that was not recorded (see the notes in the log). When testnet does not answer, the page shows the recorded run instead.
+
 ## What it works with
 
 Libra works with **numeric memos (MemoID), text memos (MemoText), M addresses and W addresses**. Each was measured on Stellar testnet on 22 Dec 2026 ([evidence/ROUTING.md](evidence/ROUTING.md)):
@@ -30,15 +53,18 @@ npm ci
 npm start
 ```
 
-`npm start` builds `dist/` if it is missing or out of date, then serves it on http://127.0.0.1:4173/ (loopback only; set `PORT` to change it). Tested from a fresh clone on 22 Dec 2026. You can also open `dist/index.html` from disk after the first start; it makes no network requests.
+`npm start` builds `dist/` if it is missing or out of date, then serves it on http://127.0.0.1:4173/ (loopback only; set `PORT` to change it). Tested from a fresh clone on 22 Dec 2026. `dist/` is a static website: any static file server works (tested with `python -m http.server` in `dist/`). It has not been deployed anywhere.
 
-The first screen shows the problem in one sentence, the next step with its button highlighted, and two results side by side: **Balance check** and **Libra's deposit check**. A drawing links each deposit to the customer it was credited to. The deposits are run 3, a recorded testnet replay (two deposits of 50 test XLM to one W-address contract); the customers are made up.
+The first page has one headline, one highlighted next button, and two results side by side: **Balances** and **Customers**. A drawing links each deposit to the customer it was credited to. Below the results are customer A's and customer B's deposit addresses on one contract.
 
-1. Both results pass, and the two lines run straight across. Press **Swap customers** (highlighted): this edits a local copy, as a faulty release might. The lines now cross, and both results read "Not checked yet".
-2. Press **Check** (now highlighted). The balance check stays green: A 50 XLM, B 50 XLM, total 100 XLM. Libra's deposit check turns red: **2 wrong credits**, "Rows 1 and 2: credited to the wrong customer." Below, each row names the right customer, the amount, the transaction hash, the event ID and the routing ID.
-3. Press **Restore** (now highlighted) to go back. The original files are never modified.
-4. Press **Try the 5-customer demo →** (offered once the first demo is done; also at http://127.0.0.1:4173/wallet.html#proof). It opens a recorded testnet run with 5 customers, 18 routed deposits in 15 transactions, read from RPC in 5 pages. Swap, Check and Restore work the same way: two equal credits inside one transaction are flagged by event ID while every balance still matches. Wrong credits are counted separately from deposits with no known customer. No files or setup needed.
-5. Optional: under **Where the data comes from**, choose **Text-memo run · number 123 vs text "123"** (or open `wallet.html#text`) and swap again. Number 123 (alice) and text "123" (bob) are reported as two wrong credits.
+1. Press **Send two real test deposits** (highlighted). Progress is shown step by step, with a link to each transaction; it takes about 30 seconds. When both deposits are confirmed and read back, the page shows the new contract and both new W addresses, and both results pass.
+2. Press **Swap customers**. This swaps the two credits in a local copy, as a faulty release might. The lines now cross.
+3. Press **Check**. Balances stays green (A 50 XLM, B 50 XLM, total 100 XLM). Customers turns red: **2 wrong credits**. Below, each row names the right customer, the amount, the transaction hash, the event ID and the routing ID.
+4. Press **Restore**. The lines uncross and both results pass again.
+
+If Stellar testnet does not answer, the page says so, says that no deposit was sent, and offers **Use the recorded testnet run (19 Dec 2026)**: run 3, two real 50 XLM deposits recorded earlier and labelled "Recorded testnet replay". Steps 2–4 work the same on it, with no network. Before Send is pressed the page uses that recorded run, and makes no network request at all. Opening `dist/index.html` from disk also works for the recorded run; the live send has not been tested from disk.
+
+The separate page for checking your own deposits is linked at the bottom of the first page (`wallet.html`, with recorded 5-customer and text-memo runs).
 
 Amounts are shown plainly ("50 XLM"), with every digit an amount needs ("50.0000001 XLM") and no rounding. The look follows [UI_STYLE.md](UI_STYLE.md): calm colours, Inter, flat cards, one blue next button, and one motion (the credit lines cross in about 600 ms when swapped, and uncross on restore; off with reduced motion).
 
@@ -78,7 +104,7 @@ Or open **wallet.html**, press **Import your files…** and choose the four file
 - **Trust:** a saved scan and route map are trusted snapshots. Offline replay checks them for internal consistency and against the signed envelopes, but cannot prove the route map is the one your system uses.
 - **Not yet shown:** no real external business ledger has been tested, and no independent wallet team has run Libra. See [SCORECARD.md](SCORECARD.md).
 
-This is a testnet consistency check. It does not move funds, correct books, recover deposits or prove account ownership.
+This is a testnet consistency check. The live demo moves only valueless test XLM from a throwaway account. Libra does not move real funds, correct books, recover deposits or prove account ownership.
 
 ## Testnet transactions
 
@@ -176,7 +202,8 @@ npm run ci   # all suites below, then build
 | `npm run test:fresh` | The same 15 cases on the fresh 22 Dec run | 15/15 pass |
 | `npm run test:findings` | Row findings, route-map binding, large IDs, limits, reasons, CLI/engine parity, checksums of all 45 evidence files, signed-envelope tampering | 10/10 pass |
 | `npm run test:wallet` | Real wallet scans (21 deposits, 5 pages; W pool; expired range; text-memo run), swaps, event-ID matching, unrouted deposits, missing pages, envelope disagreement, input validation, CLI parity; number 123 vs text "123" in both directions, text/number tampering, text route validation | 15/15 pass |
-| `npm run test:browser` | Edge (or `BROWSER=chrome`), both pages: order (problem, next step, results, details), one highlighted next button at every step, balance check green and Libra's check red after a swap, crossing lines in the drawing, plain amounts with every digit, problem + next button + both results visible without scrolling on a 390×844 phone at every step, keyboard-only journeys, CLI parity for 7 imports and the wallet swap, `file://`, fresh run, separate counts for wrong credits and deposits with no known customer, deposits table fits at 1280 px with one-line event IDs and full-ID copy (clipboard read back), text-memo run, expired range, no network requests, and axe-core WCAG 2.1 A/AA with zero violations (both pages, before and after the swap, desktop and phone) | 13/13 pass in Edge and in Chrome |
+| `npm run test:browser` | Edge (or `BROWSER=chrome`), both pages: headline, Send first, each customer's W address on one contract, the "Stellar unavailable" path (says so, sends nothing, offers the labelled recorded run; desktop and phone), order (problem, next step, results, details), one highlighted next button at every step, balance check green and Libra's check red after a swap, crossing lines in the drawing, plain amounts with every digit, problem + next button + both results visible without scrolling on a 390×844 phone at every step, keyboard-only journeys, CLI parity for 7 imports and the wallet swap, `file://`, fresh run, separate counts for wrong credits and deposits with no known customer, Libra's style rules and the one line motion, deposits table fits at 1280 px with one-line event IDs and full-ID copy (clipboard read back), text-memo run, expired range, no network requests until Send is pressed, and axe-core WCAG 2.1 A/AA with zero violations (both pages, before and after the swap, desktop and phone) | 17/17 pass in Edge and in Chrome |
+| `npm run test:live` (not in CI; sends real testnet transactions) | Full live runs on desktop and a 390×844 phone (send, read back, MATCH, swap, MISMATCH with balances right, restore), and the uncertain path (deposit B's submission cut off: polled by hash, never resent, Send disabled, recorded run offered) | 3/3 pass in Edge; desktop and phone runs pass in Chrome from a plain static server. Hashes in `evidence/live-browser-runs.txt` |
 
 Evidence logs and screenshots are in [evidence/](evidence/).
 
@@ -199,7 +226,9 @@ This is a JSON array, up to 64,000 bytes and 200 rows:
 | `check.mjs` | The shared checker: evidence validation, trusted route binding, row findings, exact serialization |
 | `trial.mjs` | CLI for a local journal export |
 | `start.mjs` | `npm start`: rebuilds `dist/` when a SHA-256 over its inputs changes, then serves it |
-| `web/`, `build.mjs`, `serve.mjs` | Browser view, bundled with `check.mjs` and the run evidence into `dist/`. The bundle never includes the network or key scripts. |
+| `web/`, `build.mjs`, `serve.mjs` | Browser view, bundled with `check.mjs` and the run evidence into `dist/` |
+| `web/live.js` | The live demo, built as its own bundle and loaded only when Send is pressed: throwaway key in memory, Friendbot, contract set-up, two deposits, read-back. Never resends an unconfirmed transaction |
+| `test-live.mjs` | `npm run test:live`: the live demo on real testnet (not in CI) |
 | `runs.json` | Which runs the browser shows and how each is labeled (replay or fresh) |
 | `run1/`, `run2/`, `run3/`, `run1797956179834/` | `input.json`, `routes.json`, `evidence.json` (RPC events) and `journal.json` (Python/Horizon reference journal) |
 | `fixtures/` | Labeled synthetic or deliberately edited journals, regenerated by `fixtures/make.mjs` and `fixtures/make-wallet.mjs` |
@@ -242,7 +271,8 @@ To show a run in the browser, add an entry to `runs.json` with `"kind":"fresh"` 
 
 ## Privacy and safety
 
-- The browser view has a Content-Security-Policy with `connect-src 'none'`, and the tests assert that it makes no requests beyond its own three files. Imported journals are read with the File API in the tab and are never uploaded. There is no telemetry.
+- The first page's Content-Security-Policy allows connections only to Stellar testnet RPC, Horizon testnet and Friendbot, and only "Send two real test deposits" uses them. The tests assert that opening the page makes no request beyond its own files. The wallet page keeps `connect-src 'none'`. Imported journals are read with the File API in the tab and are never uploaded. There is no telemetry.
+- The live demo's signing key is made in the tab, kept in memory for the run only, and never stored, logged or sent. It controls only a throwaway testnet account holding Friendbot test XLM.
 - Imported text is rendered with `textContent` only.
 - All customers are synthetic. All funds are valueless testnet XLM. No secret is stored.
 

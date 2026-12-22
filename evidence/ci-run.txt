@@ -66,16 +66,16 @@ run1797956179834 13 invalid units INVALID EXPORT
 run1797956179834 14 invalid event INCONCLUSIVE 
 run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
 run1797956179834 PASS 15 offline cases
-✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (56.9173ms)
-✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (15.1925ms)
-✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (53.1783ms)
-✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (43.3428ms)
-✔ adjacent routing IDs above 2^53 stay distinct through serialization (10.6702ms)
-✔ expected customer comes from the trusted route map, never from the journal (9.2403ms)
-✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (1.6771ms)
-✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (46.1563ms)
-✔ CLI and engine produce identical findings and documented exit codes (6582.3738ms)
-✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (80.9546ms)
+✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (53.2821ms)
+✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (14.4721ms)
+✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (26.7097ms)
+✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (40.6166ms)
+✔ adjacent routing IDs above 2^53 stay distinct through serialization (10.4877ms)
+✔ expected customer comes from the trusted route map, never from the journal (8.925ms)
+✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (1.4835ms)
+✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (44.6452ms)
+✔ CLI and engine produce identical findings and documented exit codes (5908.2678ms)
+✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (54.9895ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -83,22 +83,22 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 7952.6716
-✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (129.0475ms)
-✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (63.4002ms)
-✔ routed-only range is a clean MATCH (49.7289ms)
-✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (92.6184ms)
-✔ several deposits in one transaction are matched by event ID, never guessed (83.4412ms)
-✔ missing and duplicate postings are identified (46.8631ms)
-✔ incomplete coverage is INCONCLUSIVE (50.4231ms)
-✔ signed envelopes must agree with events on hash, destination, routing ID and amount (65.9007ms)
-✔ route maps and journals are validated with row-specific reasons (209.9622ms)
-✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (10.0538ms)
-✔ CLI and engine agree; exit codes 0, 1 and 2 (4087.5794ms)
-✔ text memos route to customers; number 123 and text "123" stay separate (31.8188ms)
-✔ a route for one type never catches the other type (49.5103ms)
-✔ text routing must agree with the signed envelope in type and value (10.3307ms)
-✔ text route map entries are validated (72.769ms)
+ℹ duration_ms 7179.5215
+✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (110.1666ms)
+✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (52.1851ms)
+✔ routed-only range is a clean MATCH (43.085ms)
+✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (84.3672ms)
+✔ several deposits in one transaction are matched by event ID, never guessed (82.6171ms)
+✔ missing and duplicate postings are identified (38.5723ms)
+✔ incomplete coverage is INCONCLUSIVE (45.2874ms)
+✔ signed envelopes must agree with events on hash, destination, routing ID and amount (62.7211ms)
+✔ route maps and journals are validated with row-specific reasons (201.4682ms)
+✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (6.9342ms)
+✔ CLI and engine agree; exit codes 0, 1 and 2 (3962.2919ms)
+✔ text memos route to customers; number 123 and text "123" stay separate (32.4351ms)
+✔ a route for one type never catches the other type (50.3189ms)
+✔ text routing must agree with the signed envelope in type and value (8.9969ms)
+✔ text route map entries are validated (74.9793ms)
 ℹ tests 15
 ℹ suites 0
 ℹ pass 15
@@ -106,29 +106,31 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 6156.5156
+ℹ duration_ms 5992.6955
 Built dist/ with runs: run3, run1797956179834, run1, run2
-# time from open to both wrong rows (automated): 1917 ms
-✔ first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer (5805.2018ms)
-✔ keyboard only: swap, check, restore, reach the next demo, edit one row (1850.199ms)
-✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2946.8104ms)
-✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2525.9974ms)
-✔ imported local journals use the same checker as the CLI (7820.5381ms)
-✔ opens directly from disk with no server (795.4102ms)
-✔ fresh testnet run is labeled separately and finds the same swap (1328.0929ms)
-✔ one click from the first screen opens the 5-customer demo; the swap works there with no setup (3290.0955ms)
-✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1776.4586ms)
-✔ wallet page: text-memo run shows number 123 and text "123" as different routes (2110.0094ms)
-✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1726.7805ms)
-✔ wallet page: keyboard only (1254.1644ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (13312.7283ms)
-✔ style rules (UI_STYLE.md): Inter, tabular money digits, one blue button, no capitals, shadows or gradients, code font only for IDs under "See the proof" (3093.6145ms)
-✔ the one motion: lines cross over about 600ms on swap and uncross on restore; instant with reduced motion (7997.2823ms)
-ℹ tests 15
+# time from open to both wrong rows (automated): 2077 ms
+✔ first screen: headline, Send first, two results, each customer's address, crossing lines, restore (5242.9815ms)
+✔ keyboard only: Send is reachable, then swap, check, restore, edit one row (1249.449ms)
+✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2579.8206ms)
+✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2034.1361ms)
+✔ imported local journals use the same checker as the CLI (7016.3219ms)
+✔ opens directly from disk with no server (566.9417ms)
+✔ fresh testnet run is labeled separately and finds the same swap (847.0523ms)
+✔ wallet page, 5-customer demo: the swap works with no setup (2413.4832ms)
+✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1635.5552ms)
+✔ wallet page: text-memo run shows number 123 and text "123" as different routes (1209.3383ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1049.7477ms)
+✔ wallet page: keyboard only (1040.9223ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (11245.1849ms)
+✔ style rules (UI_STYLE.md): Inter, tabular money digits, one blue button, no capitals, shadows or gradients, code font only for IDs under "See the proof" (3020.2641ms)
+✔ the one motion: lines cross over about 600ms on swap and uncross on restore; instant with reduced motion (7962.2352ms)
+✔ live demo when Stellar testnet is unavailable (desktop): says so, sends nothing, offers the recorded run (708.3349ms)
+✔ live demo when Stellar testnet is unavailable (mobile): says so, sends nothing, offers the recorded run (850.2568ms)
+ℹ tests 17
 ℹ suites 0
-ℹ pass 15
+ℹ pass 17
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 58571.585
+ℹ duration_ms 51663.5513

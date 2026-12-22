@@ -1,24 +1,26 @@
-# time from open to both wrong rows (automated): 1698 ms
-✔ first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer (4544.7875ms)
-✔ keyboard only: swap, check, restore, reach the next demo, edit one row (1178.389ms)
-✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2349.6014ms)
-✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2093.2166ms)
-✔ imported local journals use the same checker as the CLI (7429.7456ms)
-✔ opens directly from disk with no server (627.4518ms)
-✔ fresh testnet run is labeled separately and finds the same swap (2287.9245ms)
-✔ one click from the first screen opens the 5-customer demo; the swap works there with no setup (4858.1592ms)
-✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (2086.1591ms)
-✔ wallet page: text-memo run shows number 123 and text "123" as different routes (1780.2273ms)
-✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1427.0167ms)
-✔ wallet page: keyboard only (1160.5909ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (12864.6631ms)
-✔ style rules (UI_STYLE.md): Inter, tabular money digits, one blue button, no capitals, shadows or gradients, code font only for IDs under "See the proof" (3027.9507ms)
-✔ the one motion: lines cross over about 600ms on swap and uncross on restore; instant with reduced motion (8198.9075ms)
-ℹ tests 15
+# time from open to both wrong rows (automated): 1755 ms
+✔ first screen: headline, Send first, two results, each customer's address, crossing lines, restore (4630.6345ms)
+✔ keyboard only: Send is reachable, then swap, check, restore, edit one row (1079.7984ms)
+✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2506.3056ms)
+✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (2104.0956ms)
+✔ imported local journals use the same checker as the CLI (8052.2953ms)
+✔ opens directly from disk with no server (689.5261ms)
+✔ fresh testnet run is labeled separately and finds the same swap (1085.3248ms)
+✔ wallet page, 5-customer demo: the swap works with no setup (2418.8899ms)
+✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1626.9188ms)
+✔ wallet page: text-memo run shows number 123 and text "123" as different routes (1378.9197ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1093.0282ms)
+✔ wallet page: keyboard only (1137.2414ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (11291.5978ms)
+✔ style rules (UI_STYLE.md): Inter, tabular money digits, one blue button, no capitals, shadows or gradients, code font only for IDs under "See the proof" (3087.8178ms)
+✔ the one motion: lines cross over about 600ms on swap and uncross on restore; instant with reduced motion (8016.5377ms)
+✔ live demo when Stellar testnet is unavailable (desktop): says so, sends nothing, offers the recorded run (775.576ms)
+✔ live demo when Stellar testnet is unavailable (mobile): says so, sends nothing, offers the recorded run (901.3028ms)
+ℹ tests 17
 ℹ suites 0
-ℹ pass 15
+ℹ pass 17
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 56410.2283
+ℹ duration_ms 52518.9092

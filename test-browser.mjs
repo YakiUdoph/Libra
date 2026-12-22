@@ -42,11 +42,11 @@ async function tabTo(page,id,limit=80){
  }
  throw new Error('could not reach #'+id+' by keyboard');
 }
-// Exactly one highlighted next-step control; returns its id (or 'next-demo' for the link).
+// Exactly one highlighted next-step control; returns its id ('next-demo' for the wallet page's link, 'count 0' for none).
 async function highlighted(page){
  return page.evaluate(()=>{
-  const b=[...document.querySelectorAll('.steps-bar button.primary')].map(x=>x.id);
-  const demo=!document.querySelector('#next-demo').hidden;
+  const b=[...document.querySelectorAll('.steps-bar button.primary, #btn-recorded.primary')].map(x=>x.id);
+  const nd=document.querySelector('#next-demo'),demo=!!nd&&!nd.hidden;
   return demo?(b.length?'both':'next-demo'):(b.length===1?b[0]:'count '+b.length);
  });
 }
@@ -58,7 +58,8 @@ const crossed=lines=>lines.some(a=>lines.some(b=>a.y1<b.y1&&a.y2>b.y2));
 // Problem, highlighted next button and both results fully inside the first screen, with no scrolling.
 async function aboveFold(page){
  return page.evaluate(()=>{
-  const sel=['#problem','#step','.steps-bar button.primary, #next-demo:not([hidden]) a','#balance-check','#status'];
+  const next='.steps-bar button.primary, #next-demo:not([hidden]) a';
+  const sel=['#problem','#step',...(document.querySelector(next)?[next]:[]),'#balance-check','#status'];
   const out={scrollY:scrollY,h:innerHeight};
   for(const s of sel){const e=document.querySelector(s);const r=e?.getBoundingClientRect();out[s]=r?{top:Math.round(r.top),bottom:Math.round(r.bottom)}:null;}
   out.ok=scrollY===0&&sel.every(s=>out[s]&&out[s].top>=0&&out[s].bottom<=innerHeight);
@@ -67,15 +68,23 @@ async function aboveFold(page){
 }
 const noHover=page=>page.mouse.move(0,0);
 
-test('first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer',async()=>{
+test('first screen: headline, Send first, two results, each customer\'s address, crossing lines, restore',async()=>{
  const {page,problems,requests}=await open(DESKTOP);
- assert.match(await text(page,'#problem'),/a balance check passes\. Libra checks each deposit against the customer it was credited to\./);
+ assert.equal(await text(page,'h1'),'Give every customer their own Stellar deposit address, and prove each deposit reached the right person.');
+ assert.match(await text(page,'#problem'),/^Balances can add up while two customers' deposits are swapped\. Libra checks every deposit against the customer it was credited to\.$/);
  assert.match(await text(page,'#context'),/^Recorded testnet replay · made-up customers A and B/);
  assert.match(await text(page,'#evidence-note'),/ledgers 6335710–6335712/,'run3 stays the first screen');
  // order: problem, next step, result, then details (sources below the result)
- const order=await page.evaluate(()=>['#problem','#step','#result','#postings','#sources-h'].map(s=>document.querySelector(s).getBoundingClientRect().top));
- assert.deepEqual([...order].sort((a,b)=>a-b),order,'problem → next step → result → details → sources');
- assert.equal(await highlighted(page),'btn-swap');
+ const order=await page.evaluate(()=>['#problem','#step','#result','#addr-h','#postings','#sources-h'].map(s=>document.querySelector(s).getBoundingClientRect().top));
+ assert.deepEqual([...order].sort((a,b)=>a-b),order,'problem → next step → result → addresses → details → sources');
+ assert.equal(await highlighted(page),'btn-send','the one live demo comes first');
+ assert.equal(await text(page,'#btn-send'),'Send two real test deposits');
+ assert.equal(await page.locator('#live-progress').isHidden(),true);
+ // customers A and B, each with their own W address on one contract (the recorded run's until Send is pressed)
+ const addr=await text(page,'#addr-list');
+ assert.ok(addr.startsWith('Contract'+JSON.parse(readFileSync('run3/input.json','utf8')).pool+'Copy'));
+ for(const r of JSON.parse(readFileSync('run3/routes.json','utf8')))assert.ok(addr.includes('Customer '+r.customer+r.w)&&addr.includes('routing ID '+r.id),r.customer);
+ assert.match(await text(page,'#addr-note'),/^Recorded testnet replay\. One contract received both deposits; each W address is that contract plus the customer's routing ID\. "Send two real test deposits" makes a new contract and two new addresses\.$/);
  assert.equal(await status(page),'MATCH');
  assert.match(await text(page,'#balance-check'),/Balances✓All add up/);
  assert.match(await text(page,'#status'),/Customers✓All correct/);
@@ -121,21 +130,24 @@ test('first screen: problem, next step, two results, crossing lines, restore, th
  await page.click('#btn-restore');
  assert.equal(await status(page),'MATCH');
  assert.equal(await page.locator('#journal-label').textContent(),'Made-up reference credits');
- assert.equal(await highlighted(page),'next-demo','after the first demo, offer the 5-customer demo');
+ assert.equal(await highlighted(page),'count 0','done: nothing left to press');
  assert.match(await text(page,'#step'),/^Done\./);
- assert.equal(await page.locator('#next-demo a').getAttribute('href'),'wallet.html#proof');
+ assert.equal(await page.locator('a[href^="wallet.html"]').count(),1,'one secondary link to the page for checking your own deposits');
+ assert.equal(await text(page,'a[href^="wallet.html"]'),'Check your own testnet deposits (separate page) →');
  const links=await page.locator('a[href^="https://stellar.expert/explorer/testnet/tx/"]').evaluateAll(a=>a.map(x=>x.href));
  assert.ok(links.length>=5);
  assert.ok(links.every(l=>/\/tx\/[0-9a-f]{64}$/.test(l)));
  assert.deepEqual(problems,[]);
- assert.deepEqual(requests.map(u=>new URL(u).pathname).sort(),['/','/app.js','/fonts/Inter-latin-var.woff2','/styles.css'],'no requests beyond the page itself');
+ assert.deepEqual(requests.map(u=>new URL(u).pathname).sort(),['/','/app.js','/fonts/Inter-latin-var.woff2','/styles.css'],'no requests beyond the page itself; live.js only on Send');
  await page.close();
  console.log('# time from open to both wrong rows (automated):',state.timeToBothWrongRowsMs.toFixed(0),'ms');
 });
 
-test('keyboard only: swap, check, restore, reach the next demo, edit one row',async()=>{
+test('keyboard only: Send is reachable, then swap, check, restore, edit one row',async()=>{
  const {page}=await open(DESKTOP);
- await tabTo(page,'btn-swap');await page.keyboard.press('Enter');
+ await tabTo(page,'btn-send');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-swap','Swap follows Send in tab order');await page.keyboard.press('Enter');
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compare','Check follows Swap in tab order');
  const outline=await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle);
@@ -146,8 +158,9 @@ test('keyboard only: swap, check, restore, reach the next demo, edit one row',as
  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-restore');
  await page.keyboard.press('Enter');
  assert.equal(await status(page),'MATCH');
+ assert.match(await text(page,'#step'),/^Done\./);
  await page.keyboard.press('Tab');
- assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),'wallet.html#proof','the offered demo is the next stop');
+ assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Copy receiving contract','next stop: the customers\' addresses');
  await tabTo(page,'units-0');
  await page.keyboard.press('Control+A');await page.keyboard.type('500000001');await page.keyboard.press('Tab');
  assert.equal(await status(page),'NOT CHECKED');
@@ -164,7 +177,7 @@ test('keyboard only: swap, check, restore, reach the next demo, edit one row',as
 for(const [name,path] of [['first screen',''],['wallet.html','wallet.html#proof']]){
  test(name+' on a 390x844 phone: problem, next button and both results visible without scrolling at every step',async()=>{
   const {page,problems}=await open(PHONE,PHONE_OPTS,path);
-  const steps=[['start','btn-swap'],['swapped','btn-compare'],['checked','btn-restore'],['restored','next-demo']];
+  const steps=[['start',path?'btn-swap':'btn-send'],['swapped','btn-compare'],['checked','btn-restore'],['restored',path?'next-demo':'count 0']];
   for(const [i,[step,want]] of steps.entries()){
    if(i===1)await page.tap('#btn-swap');
    if(i===2)await page.tap('#btn-compare');
@@ -175,7 +188,7 @@ for(const [name,path] of [['first screen',''],['wallet.html','wallet.html#proof'
    assert.ok(f.ok,step+': '+JSON.stringify(f));
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
    assert.ok(overflow<=0,step+': horizontal overflow '+overflow+'px');
-   const small=await page.evaluate(()=>[...document.querySelectorAll('.steps-bar button,.buttons button,#next-demo:not([hidden]) a')].filter(b=>b.getBoundingClientRect().height<44).length);
+   const small=await page.evaluate(()=>[...document.querySelectorAll('.steps-bar button,.buttons button,#next-demo:not([hidden]) a')].filter(b=>b.getClientRects().length&&b.getBoundingClientRect().height<44).length);
    assert.equal(small,0,step+': touch targets at least 44px tall');
    const minFont=await page.evaluate(()=>Math.min(...[...document.querySelectorAll('.check p,.step,.problem,.kv dd')].map(e=>parseFloat(getComputedStyle(e).fontSize))));
    assert.ok(minFont>=13,step+': min font '+minFont);
@@ -244,11 +257,8 @@ test('fresh testnet run is labeled separately and finds the same swap',async()=>
 });
 
 const WR='wallets/run1797957622971';
-test('one click from the first screen opens the 5-customer demo; the swap works there with no setup',async()=>{
- const {page,problems}=await open(DESKTOP);
- assert.equal(await status(page),'MATCH');
- await page.click('#sources-h ~ p a[href="wallet.html#proof"]');
- await page.waitForURL(/wallet\.html#proof$/);
+test('wallet page, 5-customer demo: the swap works with no setup',async()=>{
+ const {page,problems}=await openWallet(DESKTOP,{},'#proof');
  assert.equal(await page.locator('#sample-select option:checked').textContent(),'5-customer proof run · 18 routed deposits');
  assert.equal(await page.locator('.crumb a').textContent(),'← Simple demo');
  assert.match(await text(page,'#context'),/^Recorded testnet scan · made-up customers/);
@@ -459,3 +469,36 @@ test('the one motion: lines cross over about 600ms on swap and uncross on restor
  assert.deepEqual(await ends(page),[...start].reverse(),'reduced motion: lines jump at once');
  await page.close();
 });
+
+// The live demo with Stellar testnet unreachable (requests to its hosts are cut inside the browser).
+// The real-network runs, including the uncertain-result case, are in test-live.mjs (npm run test:live).
+for(const [name,viewport,extra] of [['desktop',DESKTOP,{}],['mobile',PHONE,PHONE_OPTS]]){
+ test('live demo when Stellar testnet is unavailable ('+name+'): says so, sends nothing, offers the recorded run',async()=>{
+  const {page,problems,requests}=await open(viewport,extra);
+  const cut=[];
+  await page.route(/^https:\/\/(soroban-testnet|horizon-testnet|friendbot)\.stellar\.org\//,route=>{cut.push(route.request().postData()??route.request().url());return route.abort('internetdisconnected');});
+  if(name==='desktop')await page.click('#btn-send');else await page.tap('#btn-send');
+  await page.waitForFunction(()=>window.__libraLive?.phase==='stopped',null,{timeout:60000});
+  assert.equal((await page.evaluate(()=>window.__libraLive)).stop,'unavailable');
+  assert.equal(await text(page,'#step'),'Stellar testnet is not responding right now. No deposit was sent.');
+  assert.ok(cut.length>=1&&cut.every(x=>!x.includes('sendTransaction')),'nothing was submitted');
+  assert.ok(requests.some(u=>u.endsWith('/live.js')),'live.js loaded on demand');
+  assert.equal(await highlighted(page),'btn-recorded');
+  assert.equal(await text(page,'#btn-recorded'),'Use the recorded testnet run (19 Dec 2026)');
+  assert.equal(await page.locator('#btn-send').isHidden(),true,'the offer takes the Send button\'s place');
+  assert.equal(await text(page,'#live-progress'),'✗Reach Stellar testnet');
+  await page.evaluate(()=>window.scrollTo(0,0));await noHover(page);
+  const f=await aboveFold(page);assert.ok(f.ok,'problem, the offer and both results fit: '+JSON.stringify(f));
+  await page.screenshot({path:SHOTS+'live-'+name+'-7-unavailable.png'});
+  if(name==='desktop')await page.click('#btn-recorded');else await page.tap('#btn-recorded');
+  assert.match(await text(page,'#context'),/^Recorded testnet replay · made-up customers A and B/);
+  assert.equal(await page.locator('#evidence-label').textContent(),'Recorded testnet replay');
+  assert.equal(await highlighted(page),'btn-swap');
+  assert.equal(await status(page),'MATCH');
+  assert.match(await text(page,'#addr-note'),/^Recorded testnet replay\./);
+  assert.equal(await page.locator('#btn-send').isDisabled(),false,'nothing is pending, so trying again is allowed');
+  assert.equal(await page.locator('#btn-recorded').isHidden(),true);
+  assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(p)),[]);
+  await page.close();
+ });
+}
