@@ -1,22 +1,23 @@
-# BROWSER=chrome, 2026-12-22T17:09Z
-# time from open to both wrong rows (automated): 1006 ms
-✔ desktop: open run3, compare, swap, find both rows, restore (4860.4618ms)
-✔ keyboard only: swap, compare, edit one row, restore (1463.3775ms)
-✔ mobile 390x844: readable, no horizontal overflow, findings visible (2537.5183ms)
-✔ imported local journals use the same checker as the CLI (13970.8735ms)
-✔ opens directly from disk with no server (786.4917ms)
-✔ fresh testnet run is labeled separately and finds the same swap (1269.7884ms)
-✔ one click from the first screen opens the 5-customer proof run; the swap works there with no setup (4592.243ms)
-✔ wallet page: all 21 deposits; unrouted deposits reported; no network requests (1901.3858ms)
-✔ wallet page: text-memo run shows number 123 and text "123" as different routes (2301.3715ms)
-✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1997.8088ms)
-✔ wallet page: keyboard only and 390px mobile (4486.2944ms)
-✔ screenshots: first screen and wallet page as opened, desktop 1280x900 and mobile 390x844 (4542.8313ms)
-ℹ tests 12
+# BROWSER=chrome, 2026-12-22T19:41Z
+# time from open to both wrong rows (automated): 745 ms
+✔ first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer (2978.442ms)
+✔ keyboard only: swap, check, restore, reach the next demo, edit one row (1142.1127ms)
+✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (1744.4935ms)
+✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (1641.6605ms)
+✔ imported local journals use the same checker as the CLI (8028.6337ms)
+✔ opens directly from disk with no server (624.3195ms)
+✔ fresh testnet run is labeled separately and finds the same swap (936.6262ms)
+✔ one click from the first screen opens the 5-customer demo; the swap works there with no setup (2995.1775ms)
+✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1691.5061ms)
+✔ wallet page: text-memo run shows number 123 and text "123" as different routes (1469.5093ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1263.8079ms)
+✔ wallet page: keyboard only (1234.8821ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (16157.6458ms)
+ℹ tests 13
 ℹ suites 0
-ℹ pass 12
+ℹ pass 13
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 45982.4909
+ℹ duration_ms 42551.1467

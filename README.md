@@ -32,11 +32,15 @@ npm start
 
 `npm start` builds `dist/` if it is missing or out of date, then serves it on http://127.0.0.1:4173/ (loopback only; set `PORT` to change it). Tested from a fresh clone on 22 Dec 2026. You can also open `dist/index.html` from disk after the first start; it makes no network requests.
 
-1. **First screen: run 3** (RECORDED TESTNET REPLAY, two customers, 50 + 50 test XLM to one W-address pool). The result is **MATCH**.
-2. Press **Swap customers in local copy**, then **Compare**. The result is **MISMATCH**: "Journal rows 1 and 2 need attention. Every balance still matches." Each row names the expected and posted customer, the amount, the transaction hash, the event ID and the routing ID.
-3. Press **Restore original journal** to return to MATCH. The original files are never modified.
-4. Click **Open the 5-customer proof run and try the swap →** (or go to http://127.0.0.1:4173/wallet.html#proof). The proof run (5 customers, 18 routed deposits in 15 transactions, read from RPC in 5 pages) loads with **MATCH**. Press **Swap two equal deposits**, then **Compare**: two rows inside one transaction are flagged by event ID while every balance still matches. No files or setup needed.
-5. Optional: choose **Text-memo run · number 123 vs text "123"** in the evidence list (or open `wallet.html#text`) and swap again. Number 123 (alice) and text "123" (bob) are reported as two wrong rows.
+The first screen shows the problem in one sentence, the next step with its button highlighted, and two results side by side: **Balance check** and **Libra's deposit check**. A drawing links each deposit to the customer it was credited to. The deposits are run 3, a recorded testnet replay (two deposits of 50 test XLM to one W-address contract); the customers are made up.
+
+1. Both results pass, and the two lines run straight across. Press **Swap customers** (highlighted): this edits a local copy, as a faulty release might. The lines now cross, and both results read "Not checked yet".
+2. Press **Check** (now highlighted). The balance check stays green: A 50 XLM, B 50 XLM, total 100 XLM. Libra's deposit check turns red: **2 wrong credits**, "Rows 1 and 2: credited to the wrong customer." Below, each row names the right customer, the amount, the transaction hash, the event ID and the routing ID.
+3. Press **Restore** (now highlighted) to go back. The original files are never modified.
+4. Press **Try the 5-customer demo →** (offered once the first demo is done; also at http://127.0.0.1:4173/wallet.html#proof). It opens a recorded testnet run with 5 customers, 18 routed deposits in 15 transactions, read from RPC in 5 pages. Swap, Check and Restore work the same way: two equal credits inside one transaction are flagged by event ID while every balance still matches. Wrong credits are counted separately from deposits with no known customer. No files or setup needed.
+5. Optional: under **Where the data comes from**, choose **Text-memo run · number 123 vs text "123"** (or open `wallet.html#text`) and swap again. Number 123 (alice) and text "123" (bob) are reported as two wrong credits.
+
+Amounts are shown plainly ("50 XLM"), with every digit an amount needs ("50.0000001 XLM") and no rounding.
 
 The same checks from the command line (exit codes: `0` MATCH, `1` MISMATCH, `2` INVALID EXPORT, INCONCLUSIVE or unreadable input):
 
@@ -172,7 +176,7 @@ npm run ci   # all suites below, then build
 | `npm run test:fresh` | The same 15 cases on the fresh 22 Dec run | 15/15 pass |
 | `npm run test:findings` | Row findings, route-map binding, large IDs, limits, reasons, CLI/engine parity, checksums of all 45 evidence files, signed-envelope tampering | 10/10 pass |
 | `npm run test:wallet` | Real wallet scans (21 deposits, 5 pages; W pool; expired range; text-memo run), swaps, event-ID matching, unrouted deposits, missing pages, envelope disagreement, input validation, CLI parity; number 123 vs text "123" in both directions, text/number tampering, text route validation | 15/15 pass |
-| `npm run test:browser` | Edge (or `BROWSER=chrome`): run3 desktop, keyboard and 390×844 mobile journeys, CLI parity for 7 imports, `file://`, fresh run, one click from the first screen to the proof-run swap with CLI parity, all 21 deposits, text-memo run, file imports, expired range, keyboard, mobile, no network requests; final screenshots | 12/12 pass in Edge and in Chrome |
+| `npm run test:browser` | Edge (or `BROWSER=chrome`), both pages: order (problem, next step, results, details), one highlighted next button at every step, balance check green and Libra's check red after a swap, crossing lines in the drawing, plain amounts with every digit, problem + next button + both results visible without scrolling on a 390×844 phone at every step, keyboard-only journeys, CLI parity for 7 imports and the wallet swap, `file://`, fresh run, separate counts for wrong credits and deposits with no known customer, deposits table fits at 1280 px with one-line event IDs and full-ID copy (clipboard read back), text-memo run, expired range, no network requests, and axe-core WCAG 2.1 A/AA with zero violations (both pages, before and after the swap, desktop and phone) | 13/13 pass in Edge and in Chrome |
 
 Evidence logs and screenshots are in [evidence/](evidence/).
 

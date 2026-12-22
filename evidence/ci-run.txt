@@ -1,6 +1,6 @@
-# Clean install and full CI, 2026-12-22T17:07Z, v26.15.0, npm 11.21.3, Windows 11, browser: Edge
+# Clean install and full CI, 2026-12-22T19:40Z, v26.15.0, npm 11.21.3, Windows 11, browser: Edge
 
-added 44 packages in 44s
+added 45 packages in 24s
 npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
 npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
 npm warn install-scripts
@@ -73,16 +73,16 @@ run1797956179834 13 invalid units INVALID EXPORT
 run1797956179834 14 invalid event INCONCLUSIVE 
 run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
 run1797956179834 PASS 15 offline cases
-✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (113.9806ms)
-✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (30.1617ms)
-✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (59.4283ms)
-✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (85.0865ms)
-✔ adjacent routing IDs above 2^53 stay distinct through serialization (21.2864ms)
-✔ expected customer comes from the trusted route map, never from the journal (21.0146ms)
-✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (3.0305ms)
-✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (95.0097ms)
-✔ CLI and engine produce identical findings and documented exit codes (12475.2849ms)
-✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (147.5657ms)
+✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (51.5017ms)
+✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (14.1501ms)
+✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (49.8017ms)
+✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (38.3645ms)
+✔ adjacent routing IDs above 2^53 stay distinct through serialization (9.4731ms)
+✔ expected customer comes from the trusted route map, never from the journal (8.4416ms)
+✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (1.3351ms)
+✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (42.0845ms)
+✔ CLI and engine produce identical findings and documented exit codes (6329.8831ms)
+✔ signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events (64.4059ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -90,22 +90,22 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 14913.1416
-✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (210.8151ms)
-✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (99.7584ms)
-✔ routed-only range is a clean MATCH (84.8731ms)
-✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (154.538ms)
-✔ several deposits in one transaction are matched by event ID, never guessed (151.4269ms)
-✔ missing and duplicate postings are identified (75.4125ms)
-✔ incomplete coverage is INCONCLUSIVE (95.5711ms)
-✔ signed envelopes must agree with events on hash, destination, routing ID and amount (124.3637ms)
-✔ route maps and journals are validated with row-specific reasons (364.014ms)
-✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (12.4032ms)
-✔ CLI and engine agree; exit codes 0, 1 and 2 (9277.9523ms)
-✔ text memos route to customers; number 123 and text "123" stay separate (57.2609ms)
-✔ a route for one type never catches the other type (116.0789ms)
-✔ text routing must agree with the signed envelope in type and value (16.9853ms)
-✔ text route map entries are validated (144.8806ms)
+ℹ duration_ms 7558.0797
+✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (102.4676ms)
+✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (49.3767ms)
+✔ routed-only range is a clean MATCH (41.7079ms)
+✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (134.8562ms)
+✔ several deposits in one transaction are matched by event ID, never guessed (112.4775ms)
+✔ missing and duplicate postings are identified (59.2123ms)
+✔ incomplete coverage is INCONCLUSIVE (54.0007ms)
+✔ signed envelopes must agree with events on hash, destination, routing ID and amount (70.1372ms)
+✔ route maps and journals are validated with row-specific reasons (207.9791ms)
+✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (10.6643ms)
+✔ CLI and engine agree; exit codes 0, 1 and 2 (4083.089ms)
+✔ text memos route to customers; number 123 and text "123" stay separate (31.1965ms)
+✔ a route for one type never catches the other type (51.5035ms)
+✔ text routing must agree with the signed envelope in type and value (10.8472ms)
+✔ text route map entries are validated (72.4454ms)
 ℹ tests 15
 ℹ suites 0
 ℹ pass 15
@@ -113,27 +113,28 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 12729.8833
+ℹ duration_ms 6043.6764
 Built dist/ with runs: run3, run1797956179834, run1, run2
-# time from open to both wrong rows (automated): 1037 ms
-✔ desktop: open run3, compare, swap, find both rows, restore (4898.1019ms)
-✔ keyboard only: swap, compare, edit one row, restore (1743.9506ms)
-✔ mobile 390x844: readable, no horizontal overflow, findings visible (2592.5795ms)
-✔ imported local journals use the same checker as the CLI (14255.3989ms)
-✔ opens directly from disk with no server (819.5466ms)
-✔ fresh testnet run is labeled separately and finds the same swap (1205.0828ms)
-✔ one click from the first screen opens the 5-customer proof run; the swap works there with no setup (5289.5843ms)
-✔ wallet page: all 21 deposits; unrouted deposits reported; no network requests (1945.5761ms)
-✔ wallet page: text-memo run shows number 123 and text "123" as different routes (2540.1641ms)
-✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (2322.8074ms)
-✔ wallet page: keyboard only and 390px mobile (4971.7899ms)
-✔ screenshots: first screen and wallet page as opened, desktop 1280x900 and mobile 390x844 (5350.8644ms)
-ℹ tests 12
+# time from open to both wrong rows (automated): 1139 ms
+✔ first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer (3716.2521ms)
+✔ keyboard only: swap, check, restore, reach the next demo, edit one row (1112.7215ms)
+✔ first screen on a 390x844 phone: problem, next button and both results visible without scrolling at every step (1651.3254ms)
+✔ wallet.html on a 390x844 phone: problem, next button and both results visible without scrolling at every step (1844.8313ms)
+✔ imported local journals use the same checker as the CLI (8116.4335ms)
+✔ opens directly from disk with no server (500.3091ms)
+✔ fresh testnet run is labeled separately and finds the same swap (831.0705ms)
+✔ one click from the first screen opens the 5-customer demo; the swap works there with no setup (2654.416ms)
+✔ wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1436.4682ms)
+✔ wallet page: text-memo run shows number 123 and text "123" as different routes (1144.0963ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1228.3644ms)
+✔ wallet page: keyboard only (1021.4995ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone (11065.1164ms)
+ℹ tests 13
 ℹ suites 0
-ℹ pass 12
+ℹ pass 13
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 49365.2763
+ℹ duration_ms 37161.657
 exit 0

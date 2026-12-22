@@ -1,4 +1,4 @@
-// Real-browser checks of the judge workflow. Uses an installed Edge or Chrome through playwright-core.
+// Real-browser checks of both pages. Uses an installed Edge or Chrome through playwright-core.
 // Run: npm run build && npm run test:browser   (BROWSER=chrome to use Chrome instead of Edge)
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import {server} from './serve.mjs';
 
 const PORT=4180,URL_='http://127.0.0.1:'+PORT+'/';
 const SHOTS='evidence/screens/';mkdirSync(SHOTS,{recursive:true});
+const DESKTOP={width:1280,height:900},PHONE={width:390,height:844},PHONE_OPTS={isMobile:true,hasTouch:true,deviceScaleFactor:2};
 let browser;
 test.before(async()=>{
  await new Promise(r=>server.listen(PORT,'127.0.0.1',r));
@@ -16,57 +17,110 @@ test.before(async()=>{
 });
 test.after(async()=>{await browser?.close();server.close();});
 
-async function open(viewport,extra={}){
+async function open(viewport,extra={},path=''){
  const page=await browser.newPage({viewport,...extra});
  const problems=[],requests=[];
  page.on('pageerror',e=>problems.push(e.message));
  page.on('console',m=>{if(m.type()==='error')problems.push(m.text());});
  page.on('request',r=>requests.push(r.url()));
- await page.goto(URL_);
+ await page.goto(URL_+path);
  return {page,problems,requests};
 }
+const openWallet=(viewport,extra,hash='')=>open(viewport,extra,'wallet.html'+hash);
 const status=page=>page.locator('#status .word').textContent();
+const text=(page,sel)=>page.locator(sel).textContent();
 const libra=page=>page.evaluate(()=>window.__libra);
 const cli=file=>{
  try{return JSON.parse(execFileSync(process.execPath,['trial.mjs','run3',file],{encoding:'utf8'}));}
  catch(e){return JSON.parse(e.stdout);}
 };
-async function tabTo(page,id,limit=60){
+async function tabTo(page,id,limit=80){
  for(let i=0;i<limit;i++){
   await page.keyboard.press('Tab');
   if(await page.evaluate(x=>document.activeElement?.id===x,id))return;
  }
  throw new Error('could not reach #'+id+' by keyboard');
 }
+// Exactly one highlighted next-step control; returns its id (or 'next-demo' for the link).
+async function highlighted(page){
+ return page.evaluate(()=>{
+  const b=[...document.querySelectorAll('.steps-bar button.primary')].map(x=>x.id);
+  const demo=!document.querySelector('#next-demo').hidden;
+  return demo?(b.length?'both':'next-demo'):(b.length===1?b[0]:'count '+b.length);
+ });
+}
+// The flow drawing: are the two credit lines crossed, and how are they marked?
+const flow=page=>page.evaluate(()=>[...document.querySelectorAll('#flow .link')].map(g=>{
+ const l=g.querySelector('line');return {cls:g.getAttribute('class'),y1:+l.getAttribute('y1'),y2:+l.getAttribute('y2'),label:g.querySelector('text')?.textContent??null};
+}));
+const crossed=lines=>lines.some(a=>lines.some(b=>a.y1<b.y1&&a.y2>b.y2));
+// Problem, highlighted next button and both results fully inside the first screen, with no scrolling.
+async function aboveFold(page){
+ return page.evaluate(()=>{
+  const sel=['#problem','#step','.steps-bar button.primary, #next-demo:not([hidden]) a','#balance-check','#status'];
+  const out={scrollY:scrollY,h:innerHeight};
+  for(const s of sel){const e=document.querySelector(s);const r=e?.getBoundingClientRect();out[s]=r?{top:Math.round(r.top),bottom:Math.round(r.bottom)}:null;}
+  out.ok=scrollY===0&&sel.every(s=>out[s]&&out[s].top>=0&&out[s].bottom<=innerHeight);
+  return out;
+ });
+}
+const noHover=page=>page.mouse.move(0,0);
 
-test('desktop: open run3, compare, swap, find both rows, restore',async()=>{
- const {page,problems,requests}=await open({width:1280,height:900});
+test('first screen: problem, next step, two results, crossing lines, restore, then the 5-customer offer',async()=>{
+ const {page,problems,requests}=await open(DESKTOP);
+ assert.match(await text(page,'#problem'),/every balance still adds up\. Libra finds the wrong credits\./);
+ assert.match(await text(page,'#context'),/^Recorded testnet replay · made-up customers A and B/);
+ assert.match(await text(page,'#evidence-note'),/ledgers 6335710–6335712/,'run3 stays the first screen');
+ // order: problem, next step, result, then details (sources below the result)
+ const order=await page.evaluate(()=>['#problem','#step','#result','#postings','#sources-h'].map(s=>document.querySelector(s).getBoundingClientRect().top));
+ assert.deepEqual([...order].sort((a,b)=>a-b),order,'problem → next step → result → details → sources');
+ assert.equal(await highlighted(page),'btn-swap');
  assert.equal(await status(page),'MATCH');
- assert.equal(await page.locator('#evidence-label').textContent(),'RECORDED TESTNET REPLAY');
- assert.equal(await page.locator('#journal-label').textContent(),'SYNTHETIC REFERENCE JOURNAL');
+ assert.match(await text(page,'#balance-check'),/Balance check✓Passes/);
+ assert.match(await text(page,'#status'),/Libra's deposit check✓Passes/);
+ assert.equal(crossed(await flow(page)),false);
+ assert.ok((await flow(page)).every(l=>/ ok$/.test(l.cls)));
+ const body=await text(page,'body');
+ assert.match(body,/50 XLM/);assert.match(await text(page,'#summary'),/Expected 100 XLM/);
+ assert.ok(!/\d\.0000000 XLM/.test(body),'plain amounts, no padded zeros');
  assert.equal(await page.locator('#postings article').count(),2);
- assert.match(await page.locator('#summary').textContent(),/2 of 2 rows match/);
- assert.match(await page.locator('#summary').textContent(),/Expected 100\.0000000 XLM/);
+ await noHover(page);await page.screenshot({path:SHOTS+'final-first-screen-desktop-1-before.png'});
  await page.screenshot({path:SHOTS+'desktop-1-clean.png',fullPage:true});
 
  await page.click('#btn-swap');
  assert.equal(await status(page),'NOT CHECKED','no stale clean result after an edit');
+ assert.equal(await highlighted(page),'btn-compare');
  assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
+ assert.match(await text(page,'#context'),/edited copy/);
+ assert.ok(crossed(await flow(page)),'the swap visibly crosses the lines');
+ assert.ok((await flow(page)).every(l=>/unchecked/.test(l.cls)&&l.label===null),'no verdict on the lines before Check');
+
  await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
- const text=await page.locator('#postings').textContent();
- assert.equal((text.match(/CREDITED TO THE WRONG CUSTOMER/g)||[]).length,2);
+ assert.equal(await highlighted(page),'btn-restore');
+ assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match','balance check stays green');
+ assert.equal(await page.locator('#status').getAttribute('class'),'check mismatch','deposit check turns red');
+ assert.match(await text(page,'#status'),/2 wrong credits[\s\S]*Rows 1 and 2: credited to the wrong customer\./);
+ const lines=await flow(page);
+ assert.ok(crossed(lines));assert.deepEqual(lines.map(l=>l.label),['✗ wrong','✗ wrong']);
+ assert.match(await text(page,'#flow-cap'),/The lines cross/);
+ const t=await text(page,'#postings');
+ assert.equal((t.match(/Credited to the wrong customer/g)||[]).length,2);
  for(const s of ['9007199254740992','9007199254740993','a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900',
-  'dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c','should be customer A','should be customer B'])assert.ok(text.includes(s),s);
- assert.equal((await page.locator('#summary').textContent()).match(/Difference 0\.0000000 XLM/g).length,3);
+  'dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c','should be customer A','should be customer B'])assert.ok(t.includes(s),s);
+ assert.equal((await text(page,'#summary')).match(/Difference 0 XLM/g).length,3);
  const state=await libra(page);
  assert.deepEqual(JSON.parse(state.result).findings,cli('fixtures/edited-swapped.json').findings,'browser and CLI findings identical');
  assert.ok(state.timeToBothWrongRowsMs>0);
+ await noHover(page);await page.screenshot({path:SHOTS+'final-first-screen-desktop-2-after-swap.png'});
  await page.screenshot({path:SHOTS+'desktop-2-swapped.png',fullPage:true});
 
  await page.click('#btn-restore');
  assert.equal(await status(page),'MATCH');
  assert.equal(await page.locator('#journal-label').textContent(),'SYNTHETIC REFERENCE JOURNAL');
+ assert.equal(await highlighted(page),'next-demo','after the first demo, offer the 5-customer demo');
+ assert.match(await text(page,'#step'),/^Done\./);
+ assert.equal(await page.locator('#next-demo a').getAttribute('href'),'wallet.html#proof');
  const links=await page.locator('a[href^="https://stellar.expert/explorer/testnet/tx/"]').evaluateAll(a=>a.map(x=>x.href));
  assert.ok(links.length>=5);
  assert.ok(links.every(l=>/\/tx\/[0-9a-f]{64}$/.test(l)));
@@ -76,54 +130,82 @@ test('desktop: open run3, compare, swap, find both rows, restore',async()=>{
  console.log('# time from open to both wrong rows (automated):',state.timeToBothWrongRowsMs.toFixed(0),'ms');
 });
 
-test('keyboard only: swap, compare, edit one row, restore',async()=>{
- const {page}=await open({width:1280,height:900});
+test('keyboard only: swap, check, restore, reach the next demo, edit one row',async()=>{
+ const {page}=await open(DESKTOP);
  await tabTo(page,'btn-swap');await page.keyboard.press('Enter');
- await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
- assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compare');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compare','Check follows Swap in tab order');
  const outline=await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle);
  assert.notEqual(outline,'none','visible focus ring');
  await page.keyboard.press('Enter');
  assert.equal(await status(page),'MISMATCH');
- await tabTo(page,'btn-restore');await page.keyboard.press('Enter');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-restore');
+ await page.keyboard.press('Enter');
  assert.equal(await status(page),'MATCH');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),'wallet.html#proof','the offered demo is the next stop');
  await tabTo(page,'units-0');
  await page.keyboard.press('Control+A');await page.keyboard.type('500000001');await page.keyboard.press('Tab');
  assert.equal(await status(page),'NOT CHECKED');
+ assert.equal(await highlighted(page),'btn-compare');
  await tabTo(page,'btn-compare');await page.keyboard.press('Enter');
  assert.equal(await status(page),'MISMATCH');
- assert.match(await page.locator('#postings').textContent(),/CREDITED WITH THE WRONG AMOUNT/);
- assert.match(await page.locator('#summary').textContent(),/Difference \+0\.0000001 XLM/);
+ assert.match(await text(page,'#postings'),/Credited with the wrong amount/);
+ assert.match(await text(page,'#postings'),/50\.0000001 XLM[\s\S]*the deposit was 50 XLM/,'every digit shown, never rounded');
+ assert.match(await text(page,'#summary'),/Difference \+0\.0000001 XLM/);
+ assert.match(await text(page,'#balance-check'),/Fails[\s\S]*A off by \+0\.0000001 XLM/);
  await page.close();
 });
 
-test('mobile 390x844: readable, no horizontal overflow, findings visible',async()=>{
- const {page,problems}=await open({width:390,height:844},{isMobile:true,hasTouch:true,deviceScaleFactor:2});
- await page.tap('#btn-swap');await page.tap('#btn-compare');
- assert.equal(await status(page),'MISMATCH');
- const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- assert.ok(overflow<=0,'horizontal overflow '+overflow+'px');
- const minFont=await page.evaluate(()=>Math.min(...[...document.querySelectorAll('.id,.kv dd,.detail')].map(e=>parseFloat(getComputedStyle(e).fontSize))));
- assert.ok(minFont>=13,'min font '+minFont);
- const small=await page.evaluate(()=>[...document.querySelectorAll('.actions button')].filter(b=>b.getBoundingClientRect().height<44).length);
- assert.equal(small,0,'action buttons at least 44px tall');
- await page.screenshot({path:SHOTS+'mobile-1-swapped.png',fullPage:true});
- assert.deepEqual(problems,[]);
- await page.close();
-});
+for(const [name,path] of [['first screen',''],['wallet.html','wallet.html#proof']]){
+ test(name+' on a 390x844 phone: problem, next button and both results visible without scrolling at every step',async()=>{
+  const {page,problems}=await open(PHONE,PHONE_OPTS,path);
+  const steps=[['start','btn-swap'],['swapped','btn-compare'],['checked','btn-restore'],['restored','next-demo']];
+  for(const [i,[step,want]] of steps.entries()){
+   if(i===1)await page.tap('#btn-swap');
+   if(i===2)await page.tap('#btn-compare');
+   if(i===3)await page.tap('#btn-restore');
+   await page.evaluate(()=>window.scrollTo(0,0));
+   assert.equal(await highlighted(page),want,step);
+   const f=await aboveFold(page);
+   assert.ok(f.ok,step+': '+JSON.stringify(f));
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+   assert.ok(overflow<=0,step+': horizontal overflow '+overflow+'px');
+   const small=await page.evaluate(()=>[...document.querySelectorAll('.steps-bar button,.buttons button,#next-demo:not([hidden]) a')].filter(b=>b.getBoundingClientRect().height<44).length);
+   assert.equal(small,0,step+': touch targets at least 44px tall');
+   const minFont=await page.evaluate(()=>Math.min(...[...document.querySelectorAll('.check p,.step,.problem,.kv dd')].map(e=>parseFloat(getComputedStyle(e).fontSize))));
+   assert.ok(minFont>=13,step+': min font '+minFont);
+   const file=name==='first screen'?'first-screen':'wallet';
+   if(step==='start')await page.screenshot({path:SHOTS+'final-'+file+'-mobile-1-before.png'});
+   if(step==='checked'){
+    assert.equal(await status(page),'MISMATCH');
+    assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match');
+    await page.screenshot({path:SHOTS+'final-'+file+'-mobile-2-after-swap.png'});
+    if(file==='first-screen')await page.screenshot({path:SHOTS+'mobile-1-swapped.png',fullPage:true});
+   }
+  }
+  assert.deepEqual(problems,[]);
+  await page.close();
+ });
+}
 
 test('imported local journals use the same checker as the CLI',async()=>{
- const {page}=await open({width:1280,height:900});
+ const {page}=await open(DESKTOP);
  const cases={'staging-clean':'MATCH','edited-swapped':'MISMATCH','edited-missing':'MISMATCH','edited-duplicate':'MISMATCH','edited-one-stroop':'MISMATCH','invalid-units':'INVALID EXPORT','invalid-not-json':'INVALID EXPORT'};
  for(const [name,expected] of Object.entries(cases)){
   await page.setInputFiles('#file-input','fixtures/'+name+'.json');
   await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='IMPORTED LOCAL FILE');
   assert.equal(await status(page),expected,name);
+  assert.equal(await highlighted(page),'btn-restore',name);
   const fromCli=cli('fixtures/'+name+'.json');
   assert.equal(fromCli.status,expected,name);
-  if(expected==='INVALID EXPORT')assert.ok((await page.locator('#status').textContent()).includes(fromCli.reason),name);
+  if(expected==='INVALID EXPORT')assert.ok((await text(page,'#status')).includes(fromCli.reason),name);
   else assert.deepEqual(JSON.parse((await libra(page)).result),fromCli,name);
-  if(name==='edited-missing')assert.match(await page.locator('#postings').textContent(),/CONFIRMED DEPOSIT HAS NO JOURNAL POSTING[\s\S]*dc6479f50c45e15c/);
+  if(name==='edited-missing'){
+   assert.match(await text(page,'#postings'),/Confirmed deposit has no journal posting[\s\S]*dc6479f50c45e15c/i);
+   assert.match(await text(page,'#status'),/1 deposit not credited/);
+  }
   if(name==='invalid-not-json')await page.screenshot({path:SHOTS+'desktop-3-invalid-import.png'});
   await page.click('#btn-restore');
  }
@@ -144,9 +226,10 @@ test('opens directly from disk with no server',async()=>{
 });
 
 test('fresh testnet run is labeled separately and finds the same swap',async()=>{
- const {page}=await open({width:1280,height:900});
+ const {page}=await open(DESKTOP);
  await page.selectOption('#run-select',{label:'Fresh · Fresh run · two equal 50 test XLM deposits (22 Dec 2026)'});
  assert.equal(await page.locator('#evidence-label').textContent(),'FRESH TESTNET RUN');
+ assert.match(await text(page,'#context'),/^Fresh testnet run · made-up customers/);
  assert.equal(await status(page),'MATCH');
  await page.click('#btn-swap');await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
@@ -157,64 +240,89 @@ test('fresh testnet run is labeled separately and finds the same swap',async()=>
 });
 
 const WR='wallets/run1797957622971';
-async function openWallet(viewport,extra){
- const o=await open(viewport,extra);
- await o.page.goto(URL_+'wallet.html');
- return o;
-}
-test('one click from the first screen opens the 5-customer proof run; the swap works there with no setup',async()=>{
- const {page,problems}=await open({width:1280,height:900});
+test('one click from the first screen opens the 5-customer demo; the swap works there with no setup',async()=>{
+ const {page,problems}=await open(DESKTOP);
  assert.equal(await status(page),'MATCH');
- assert.match(await page.locator('#evidence-note').textContent(),/ledgers 6335710–6335712/,'run3 stays the first screen');
- await page.click('a[href="wallet.html#proof"]');
+ await page.click('#sources-h ~ p a[href="wallet.html#proof"]');
  await page.waitForURL(/wallet\.html#proof$/);
  assert.equal(await page.locator('#sample-select option:checked').textContent(),'5-customer proof run · 18 routed deposits');
- assert.equal(await page.locator('#tryit').isVisible(),true);
+ assert.equal(await page.locator('.crumb a').textContent(),'← Simple demo');
+ assert.match(await text(page,'#context'),/^Recorded testnet scan · made-up customers/);
+ assert.equal(await highlighted(page),'btn-swap');
  assert.equal(await status(page),'MATCH');
+ await noHover(page);await page.screenshot({path:SHOTS+'final-wallet-desktop-1-before.png'});
  await page.click('#btn-swap');
  assert.equal(await status(page),'NOT CHECKED');
+ assert.equal(await highlighted(page),'btn-compare');
  assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
  await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
- assert.match(await page.locator('#status').textContent(),/2 journal rows and 0 deposits need attention\. Every customer balance still matches/);
+ assert.equal(await highlighted(page),'btn-restore');
+ assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match');
+ assert.match(await text(page,'#status'),/2 wrong credits[\s\S]*Wrong credits: 2[\s\S]*No known customer: 0[\s\S]*Rows 15 and 16: credited to the wrong customer\. Every customer balance still matches\./);
  const ui=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
  let out;try{out=execFileSync(process.execPath,['wallet-check.mjs',WR+'/evidence-routed-only',WR+'/routes.json','fixtures/wallet-swapped-same-tx.json'],{encoding:'utf8'});}catch(e){assert.equal(e.status,1);out=e.stdout;}
  assert.deepEqual(ui,JSON.parse(out),'browser and CLI results identical');
  assert.equal(ui.findings[0].hash,ui.findings[1].hash,'both rows are in one transaction');
+ await noHover(page);await page.screenshot({path:SHOTS+'final-wallet-desktop-2-after-swap.png'});
  await page.screenshot({path:SHOTS+'wallet-2-swap-same-transaction.png',fullPage:true});
  await page.click('#btn-restore');
  assert.equal(await status(page),'MATCH');
+ assert.equal(await highlighted(page),'next-demo');
  assert.deepEqual(problems,[]);
  await page.close();
 });
 
-test('wallet page: all 21 deposits; unrouted deposits reported; no network requests',async()=>{
- const {page,problems,requests}=await openWallet({width:1280,height:900});
- await page.screenshot({path:SHOTS+'wallet-1-desktop.png',fullPage:false});
- await page.selectOption('#sample-select',{index:1});
+test('wallet page: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy',async()=>{
+ const ctx=await browser.newContext({viewport:DESKTOP,permissions:['clipboard-read','clipboard-write']});
+ const page=await ctx.newPage();const problems=[],requests=[];
+ page.on('pageerror',e=>problems.push(e.message));page.on('request',r=>requests.push(r.url()));
+ await page.goto(URL_+'wallet.html#proof-full');
  assert.equal(await status(page),'MISMATCH');
+ assert.match(await text(page,'#status'),/3 deposits with no known customer[\s\S]*Wrong credits: 0[\s\S]*No known customer: 3/);
  assert.equal(await page.locator('#deposits tbody tr').count(),21);
  assert.equal(await page.locator('#journal tbody tr').count(),18);
- const f=await page.locator('#findings').textContent();
- assert.match(f,/DEPOSIT HAS NO ROUTING ID/);
- assert.equal((f.match(/NOT IN THE ROUTE MAP/g)||[]).length,2);
+ const f=await text(page,'#findings');
+ assert.match(f,/Deposit has no routing ID/i);
+ assert.equal((f.match(/✗ Deposit routing ID is not in the route map/g)||[]).length,2);
  assert.match(f,/text "1002"/);
- assert.match(await page.locator('#scope').textContent(),/5 RPC pages read in sequence/);
+ assert.match(await text(page,'#scope'),/5 RPC pages read in sequence/);
+ // a swap adds wrong credits without touching the no-known-customer count
+ await page.click('#btn-swap');await page.click('#btn-compare');
+ assert.match(await text(page,'#status'),/2 wrong credits[\s\S]*Wrong credits: 2[\s\S]*No known customer: 3/);
+ await page.screenshot({path:SHOTS+'wallet-1-desktop.png',fullPage:true});
+ // the deposits table fits at 1280px; every event ID stays on one line
+ const fit=await page.evaluate(()=>{const r=document.querySelector('#deposits').closest('.scroll');
+  const h=[...document.querySelectorAll('#deposits tbody td:first-child .id')].map(e=>e.getBoundingClientRect().height);
+  return {over:r.scrollWidth-r.clientWidth,maxIdHeight:Math.max(...h),lineHeight:parseFloat(getComputedStyle(document.querySelector('#deposits .id')).lineHeight)||20};});
+ assert.ok(fit.over<=0,'deposits table needs no sideways scroll: '+fit.over+'px');
+ assert.ok(fit.maxIdHeight<=fit.lineHeight+2,'event IDs on one line: '+JSON.stringify(fit));
+ // every ID in the table has a copy button naming the full value, and copying gives the full value
+ const ui=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
+ const labels=await page.locator('#deposits button').evaluateAll(b=>b.map(x=>x.getAttribute('aria-label')));
+ for(const d of ui.deposits){
+  assert.ok(labels.some(l=>l.endsWith(' '+d.eventId)),'copy for '+d.eventId);
+  assert.ok(labels.some(l=>l.endsWith(' '+d.hash)),'copy for '+d.hash);
+ }
+ const last=ui.deposits.at(-1);
+ await page.click('#deposits button[aria-label="Copy full transaction hash '+last.hash+'"]');
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),last.hash);
+ await page.click('#deposits button[aria-label="Copy event ID '+last.eventId+'"]');
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),last.eventId);
  assert.deepEqual(problems,[]);
- assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/','/app.js','/styles.css','/wallet-app.js','/wallet.html']);
- await page.close();
+ assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/styles.css','/wallet-app.js','/wallet.html']);
+ await ctx.close();
 });
 
 test('wallet page: text-memo run shows number 123 and text "123" as different routes',async()=>{
- const {page}=await open({width:1280,height:900});
- await page.goto(URL_+'wallet.html#text');
- assert.equal(await page.locator('#tryit').isVisible(),false,'proof-run hint only on the proof run');
- assert.match(await page.locator('main').textContent(),/MemoID or MemoText \(UTF-8\)/);
- const d=await page.locator('#deposits').textContent();
+ const {page}=await openWallet(DESKTOP,{},'#text');
+ assert.match(await text(page,'main'),/numeric memos and text memos \(UTF-8\)/);
+ const d=await text(page,'#deposits');
  assert.match(d,/number 123 · memo IDalice/);
  assert.match(d,/text "123" · memo textbob/);
  assert.match(d,/text "café-7" · memo textcarol/);
- assert.match(await page.locator('#findings').textContent(),/UNSUPPORTED ROUTING ID[\s\S]*not UTF-8/);
+ assert.match(await text(page,'#findings'),/unsupported routing ID[\s\S]*not UTF-8/i);
+ assert.match(await text(page,'#status'),/Wrong credits: 0[\s\S]*No known customer: 3/);
  await page.click('#btn-swap');await page.click('#btn-compare');
  const r=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
  const wrong=r.findings.filter(x=>x.kind==='wrong-customer');
@@ -224,50 +332,56 @@ test('wallet page: text-memo run shows number 123 and text "123" as different ro
 });
 
 test('wallet page: importing your own files; an expired range is INCONCLUSIVE',async()=>{
- const {page}=await openWallet({width:1280,height:900});
+ const {page}=await openWallet(DESKTOP);
  await page.setInputFiles('#file-input',['scans/expired-range/scan.json','scans/expired-range/envelopes.json']);
  await page.waitForFunction(()=>document.querySelector('#evidence-label').textContent==='IMPORTED SCAN');
  assert.equal(await status(page),'INCONCLUSIVE');
- assert.match(await page.locator('#status').textContent(),/older than the RPC's retained history/);
+ assert.match(await text(page,'#status'),/Can't tell[\s\S]*older than the RPC's retained history/);
+ assert.equal(await highlighted(page),'btn-restore');
  await page.click('#btn-restore');
  await page.setInputFiles('#file-input',['fixtures/wallet-no-event-ids.json']);
  await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='IMPORTED LOCAL FILE');
- assert.equal((await page.locator('#findings').textContent()).match(/POSTING NEEDS AN EVENT ID/g).length,4);
+ assert.equal((await text(page,'#findings')).match(/Posting needs an event ID/gi).length,4);
  await page.setInputFiles('#file-input',['fixtures/invalid-not-json.json']);
  await page.waitForFunction(()=>document.querySelector('#status .word').textContent==='INVALID EXPORT');
- assert.match(await page.locator('#status').textContent(),/not valid JSON/);
+ assert.match(await text(page,'#status'),/not valid JSON/);
  await page.close();
 });
 
-test('wallet page: keyboard only and 390px mobile',async()=>{
- const {page}=await openWallet({width:1280,height:900});
+test('wallet page: keyboard only',async()=>{
+ const {page}=await openWallet(DESKTOP);
  assert.equal(await status(page),'MATCH');
  await tabTo(page,'btn-swap');await page.keyboard.press('Enter');
- await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
+ await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compare');
  await page.keyboard.press('Enter');
  assert.equal(await status(page),'MISMATCH');
- await tabTo(page,'btn-restore');await page.keyboard.press('Enter');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-restore');
+ await page.keyboard.press('Enter');
  assert.equal(await status(page),'MATCH');
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Check your own deposits ↓');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'how-h','the link moves focus to the instructions');
  await page.close();
- const m=await openWallet({width:390,height:844},{isMobile:true,hasTouch:true,deviceScaleFactor:2});
- assert.equal(await status(m.page),'MATCH');
- const overflow=await m.page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- assert.ok(overflow<=0,'horizontal overflow '+overflow+'px');
- const small=await m.page.evaluate(()=>[...document.querySelectorAll('.actions button')].filter(b=>b.getBoundingClientRect().height<44).length);
- assert.equal(small,0);
- await m.page.screenshot({path:SHOTS+'wallet-3-mobile.png',fullPage:false});
- await m.page.tap('#btn-swap');await m.page.tap('#btn-compare');
- assert.equal(await status(m.page),'MISMATCH');
- assert.deepEqual(m.problems,[]);
- await m.page.close();
 });
 
-test('screenshots: first screen and wallet page as opened, desktop 1280x900 and mobile 390x844',async()=>{
- for(const [name,path] of [['first-screen',''],['wallet','wallet.html#proof']]){
-  const d=await browser.newPage({viewport:{width:1280,height:900}});
-  await d.goto(URL_+path);await d.screenshot({path:SHOTS+'final-'+name+'-desktop.png'});await d.close();
-  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-  await m.goto(URL_+path);await m.screenshot({path:SHOTS+'final-'+name+'-mobile.png'});await m.close();
+test('accessibility: axe finds no WCAG 2.1 A/AA problems on either page, before and after the swap, desktop and phone',async()=>{
+ const axe=readFileSync('node_modules/axe-core/axe.min.js','utf8');
+ const report=[];
+ for(const path of ['','wallet.html#proof','wallet.html#proof-full']){
+  for(const [vp,extra] of [[DESKTOP,{}],[PHONE,PHONE_OPTS]]){
+   const page=await browser.newPage({viewport:vp,...extra,bypassCSP:true}); // only so the test can inject axe
+   await page.goto(URL_+path);
+   for(const step of ['before','after']){
+    if(step==='after'){await page.click('#btn-swap');await page.click('#btn-compare');}
+    if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({content:axe});
+    const r=await page.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
+    for(const v of r.violations)report.push((path||'index')+' '+vp.width+' '+step+': '+v.id+' ('+v.impact+') '+v.nodes.slice(0,3).map(n=>n.target.join(' ')).join(' | '));
+   }
+   await page.close();
+  }
  }
+ assert.deepEqual(report,[]);
 });
