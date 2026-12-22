@@ -1,0 +1,29 @@
+✔ first page opens on the approved design's question, with no request beyond its own files (4134.8327ms)
+✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10703.3095ms)
+✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (10736.865ms)
+✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (7184.8515ms)
+✔ first page by keyboard only: the one main button, then See the proof; visible focus (9149.1204ms)
+✔ the motion: coins drop and fly between pans; reduced motion moves them at once (7076.7281ms)
+✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (1336.2817ms)
+✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (1469.8653ms)
+✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (2793.5128ms)
+✔ opens directly from disk with no server (1735.1602ms)
+✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (3935.5994ms)
+✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (15986.9659ms)
+✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1516.6577ms)
+✔ page 2, 5-customer wallet scan: the swap works with no setup (3559.6627ms)
+✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1754.4355ms)
+✔ page 2: text-memo run shows number 123 and text "123" as different routes (1282.299ms)
+✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (2038.6223ms)
+✔ page 2 keyboard only: swap, check, restore, then the instructions (1705.5313ms)
+✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (4415.5385ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (42359.0645ms)
+✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (5380.9942ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 142014.3585

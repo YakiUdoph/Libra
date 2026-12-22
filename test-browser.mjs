@@ -1,5 +1,7 @@
-// Real-browser checks of both pages. Uses an installed Edge or Chrome through playwright-core.
-// Run: npm run build && npm run test:browser   (BROWSER=chrome to use Chrome instead of Edge)
+// Real-browser checks of both pages: an installed Edge or Chrome, or Playwright's Firefox or WebKit, through playwright-core.
+// Run: npm run build && npm run test:browser   (BROWSER=chrome|firefox|webkit instead of Edge)
+// Firefox and WebKit screenshots go to evidence/screens/firefox/ and evidence/screens/webkit/. Playwright cannot emulate
+// a phone in Firefox, so its phone size is a 390x760 window with mouse clicks.
 // The first page's real live run on testnet is in test-live.mjs (npm run test:live). Here Stellar testnet is cut off
 // or answered by an offline stand-in inside the browser, so no test here can send anything.
 import test from 'node:test';
@@ -7,20 +9,27 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,readdirSync,rmSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {chromium} from 'playwright-core';
+import {chromium,firefox,webkit} from 'playwright-core';
 import {server} from './serve.mjs';
 
 const PORT=4180,URL_='http://127.0.0.1:'+PORT+'/';
-const SHOTS='evidence/screens/';mkdirSync(SHOTS,{recursive:true});
+const BROWSER=process.env.BROWSER||'edge',ENGINE=BROWSER==='firefox'||BROWSER==='webkit'?BROWSER:'chromium';
+const SHOTS='evidence/screens/'+(ENGINE==='chromium'?'':ENGINE+'/');mkdirSync(SHOTS,{recursive:true});
+// WebKit, like Safari by default, leaves links out of the Tab order.
+const SKIPS_LINKS=ENGINE==='webkit';
+// In WebKit every Playwright screenshot makes the page log one CSP stylesheet refusal; it comes from the test tool,
+// not the page (see test-live.mjs, where this was checked in isolation). Nothing else is ignored.
+const toolNoise=p=>ENGINE==='webkit'&&/^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive/.test(p);
 // The sizes the first page must fit without scrolling.
-const DESKTOP={width:1270,height:731},PHONE={width:390,height:760},PHONE_OPTS={isMobile:true,hasTouch:true,deviceScaleFactor:2};
+const DESKTOP={width:1270,height:731},PHONE={width:390,height:760},PHONE_OPTS=ENGINE==='firefox'?{}:{isMobile:true,hasTouch:true,deviceScaleFactor:2};
 const SIZES=[['desktop',DESKTOP,{}],['mobile',PHONE,PHONE_OPTS]];
 const STELLAR=/^https:\/\/(soroban-testnet|horizon-testnet|friendbot)\.stellar\.org\//;
 let browser;
 test.before(async()=>{
  for(const f of readdirSync(SHOTS))if(/^page[12]-/.test(f))rmSync(SHOTS+f);
  await new Promise(r=>server.listen(PORT,'127.0.0.1',r));
- browser=await chromium.launch({channel:process.env.BROWSER==='chrome'?'chrome':'msedge'});
+ browser=ENGINE==='firefox'?await firefox.launch():ENGINE==='webkit'?await webkit.launch()
+  :await chromium.launch({channel:BROWSER==='chrome'?'chrome':'msedge'});
 });
 test.after(async()=>{await browser?.close();server.close();});
 
@@ -28,22 +37,38 @@ async function open(viewport,extra={},path='',ctx=browser){
  const page=await ctx.newPage({viewport,...extra});
  const problems=[],requests=[];
  page.on('pageerror',e=>problems.push(e.message));
- page.on('console',m=>{if(m.type()==='error')problems.push(m.text());});
+ page.on('console',m=>{if(m.type()==='error'&&!toolNoise(m.text()))problems.push(m.text());});
  page.on('request',r=>requests.push(r.url()));
  await page.goto(URL_+path);
  await page.evaluate(()=>document.fonts.ready);
  return {page,problems,requests};
 }
-const offline=p=>p.filter(x=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(x));
+// A testnet request the test itself cut off: Chromium logs ERR_INTERNET_DISCONNECTED, Firefox a CORS message naming the host.
+const offline=p=>p.filter(x=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|Cross-Origin Request Blocked: .* https:\/\/(soroban-testnet|horizon-testnet|friendbot)\.stellar\.org\//.test(x));
+// Copy buttons. Chromium: read the real clipboard back. Firefox and WebKit let Playwright grant no clipboard-read
+// permission, so there the test records exactly what the page handed to the clipboard (writeText, or the
+// execCommand fallback) and still lets the real copy happen.
+async function clipContext(viewport){
+ if(ENGINE==='chromium')return browser.newContext({viewport,permissions:['clipboard-read','clipboard-write']});
+ const ctx=await browser.newContext({viewport});
+ await ctx.addInitScript(()=>{
+  const c=navigator.clipboard,w=c?.writeText?.bind(c);
+  if(w)c.writeText=t=>{window.__copied=t;return w(t);};
+  const ex=document.execCommand.bind(document);
+  document.execCommand=(cmd,...a)=>{if(cmd==='copy')window.__copied=String(document.activeElement?.value??document.getSelection());return ex(cmd,...a);};
+ });
+ return ctx;
+}
+const clip=page=>ENGINE==='chromium'?page.evaluate(()=>navigator.clipboard.readText()):page.evaluate(()=>window.__copied);
 const text=(page,sel)=>page.locator(sel).textContent();
-const press=(page,sel,phone)=>phone?page.tap(sel):page.click(sel);
+const press=(page,sel,phone)=>phone&&ENGINE!=='firefox'?page.tap(sel):page.click(sel);
 const cli=file=>{
  try{return JSON.parse(execFileSync(process.execPath,['trial.mjs','run3',file],{encoding:'utf8'}));}
  catch(e){return JSON.parse(e.stdout);}
 };
-async function tabTo(page,id,limit=80){
+async function tabTo(page,id,limit=80,key='Tab'){
  for(let i=0;i<limit;i++){
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(key);
   if(await page.evaluate(x=>document.activeElement?.id===x,id))return;
  }
  throw new Error('could not reach #'+id+' by keyboard');
@@ -118,7 +143,7 @@ for(const [name,viewport,extra] of SIZES){
    'Not checked','Not checked','Live testnet deposits; this run did not finish. Made-up customers.',true]);
   const L=await page.evaluate(()=>window.__libraLive);
   assert.equal(L.stop,'unavailable');
-  assert.deepEqual([L.stopInfo.step,L.stopInfo.phase],['network','getNetwork']);assert.match(L.stopInfo.detail,/Failed to fetch|NetworkError/);assert.ok(Date.parse(L.stopInfo.at)>0);
+  assert.deepEqual([L.stopInfo.step,L.stopInfo.phase],['network','getNetwork']);assert.match(L.stopInfo.detail,/Failed to fetch|NetworkError|Load failed/);assert.ok(Date.parse(L.stopInfo.at)>0);
   assert.ok(cut.length>=1&&cut.every(x=>!x.includes('sendTransaction')),'nothing was submitted');
   assert.ok(requests.some(u=>u.endsWith('/live.js')),'live.js loaded on demand');
   assert.deepEqual(await fits(page),[],'stopped');
@@ -174,13 +199,13 @@ for(const [name,viewport,extra] of SIZES){
 }
 
 test('"See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker\'s verdict per deposit',async()=>{
- const ctx=await browser.newContext({viewport:DESKTOP,permissions:['clipboard-read','clipboard-write']});
+ const ctx=await clipContext(DESKTOP);
  const {page,problems}=await open(DESKTOP,{},'',ctx);
  await page.route(STELLAR,r=>r.abort('internetdisconnected'));
  await page.click('#go');await stopped(page);
  await page.click('#proof');
  let recs=await text(page,'#recs');
- assert.match(recs,/^Live testnet deposits; this run did not finish\. Made-up customers\.What happenedStellar testnet did not answer, so nothing was sent\.Stopped whilereaching Stellar testnetErrorgetNetwork: .*(Failed to fetch|NetworkError)/);
+ assert.match(recs,/^Live testnet deposits; this run did not finish\. Made-up customers\.What happenedStellar testnet did not answer, so nothing was sent\.Stopped whilereaching Stellar testnetErrorgetNetwork: .*(Failed to fetch|NetworkError|Load failed)/);
  await page.keyboard.press('Escape');
  assert.equal(await page.locator('#d').evaluate(d=>d.open),false);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'proof','focus returns to See the proof');
@@ -200,9 +225,9 @@ test('"See the proof": both W addresses, transactions and event IDs with copy bu
  const links=await page.locator('#recs a').evaluateAll(a=>a.map(x=>x.href));
  assert.deepEqual(links,['a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900','dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c',input.hashes[0]].map(h=>'https://stellar.expert/explorer/testnet/tx/'+h));
  await page.click('#recs button[aria-label="Copy customer B’s deposit address"]');
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),routes[1].w);
+ assert.equal(await clip(page),routes[1].w);
  await page.click('#recs button[aria-label="Copy deposit A’s event ID"]');
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'0027211671541989376-0000000000');
+ assert.equal(await clip(page),'0027211671541989376-0000000000');
  await page.screenshot({path:SHOTS+'page1-desktop-9-proof.png'});
  await page.click('#x');
  // after "Put it right" the same cards say the right customer
@@ -215,8 +240,14 @@ test('"See the proof": both W addresses, transactions and event IDs with copy bu
 test('first page by keyboard only: the one main button, then See the proof; visible focus',async()=>{
  const {page}=await open(DESKTOP);
  await page.route(STELLAR,r=>r.abort('internetdisconnected'));
- await page.keyboard.press('Tab');
- assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Check your own deposits');
+ if(SKIPS_LINKS){
+  // WebKit, like Safari by default, leaves links out of the Tab order: the link still takes focus and shows its ring.
+  assert.notEqual(await page.locator('#own').evaluate(a=>{a.focus();return getComputedStyle(a).outlineStyle;}),'none');
+  await page.evaluate(()=>document.activeElement.blur());
+ }else{
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Check your own deposits');
+ }
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'go');
  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'none','visible focus ring');
@@ -390,7 +421,7 @@ test('page 2 by keyboard: edit one amount on run 3, check; every digit shown',as
  await page.keyboard.press('Control+A');await page.keyboard.type('500000001');await page.keyboard.press('Tab');
  assert.equal(await status(page),'NOT CHECKED');
  assert.equal(await highlighted(page),'btn-compare');
- await tabTo(page,'btn-compare');await page.keyboard.press('Enter');
+ await tabTo(page,'btn-compare',80,'Shift+Tab');await page.keyboard.press('Enter'); // Check is above the table: back up, not round the browser
  assert.equal(await status(page),'MISMATCH');
  assert.match(await text(page,'#findings'),/Credited with the wrong amount/);
  assert.match(await text(page,'#findings'),/Customer A, 50\.0000001 XLM/,'every digit shown, never rounded');
@@ -429,7 +460,7 @@ test('page 2, 5-customer wallet scan: the swap works with no setup',async()=>{
 });
 
 test('page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy',async()=>{
- const ctx=await browser.newContext({viewport:{width:1280,height:900},permissions:['clipboard-read','clipboard-write']});
+ const ctx=await clipContext({width:1280,height:900});
  const {page,problems,requests}=await open({width:1280,height:900},{},'wallet.html#proof-full',ctx);
  assert.equal(await status(page),'MISMATCH');
  assert.match(await text(page,'#status'),/3 deposits with no known customer[\s\S]*Wrong credits: 0[\s\S]*No known customer: 3/);
@@ -455,9 +486,9 @@ test('page 2: wrong credits counted apart from deposits with no known customer; 
  }
  const last=ui.deposits.at(-1);
  await page.click('#deposits button[aria-label="Copy full transaction hash '+last.hash+'"]');
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),last.hash);
+ assert.equal(await clip(page),last.hash);
  await page.click('#deposits button[aria-label="Copy event ID '+last.eventId+'"]');
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),last.eventId);
+ assert.equal(await clip(page),last.eventId);
  assert.deepEqual(problems,[]);
  assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/fonts/Gabarito-latin-var.woff2','/styles.css','/wallet-app.js','/wallet.html']);
  await ctx.close();
@@ -512,7 +543,8 @@ test('page 2 keyboard only: swap, check, restore, then the instructions',async()
  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-restore');
  await page.keyboard.press('Enter');
  assert.equal(await status(page),'MATCH');
- await page.keyboard.press('Tab');
+ if(SKIPS_LINKS)await page.locator('#next-demo a').focus(); // WebKit skips links on Tab, as Safari does by default
+ else await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'How to check your own deposits ↓');
  await page.keyboard.press('Enter');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'how-h','the link moves focus to the instructions');
@@ -522,7 +554,7 @@ test('page 2 keyboard only: swap, check, restore, then the instructions',async()
 test('page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text',async()=>{
  for(const hash of ['#proof','#run3']){
   const {page,problems}=await open(PHONE,PHONE_OPTS,'wallet.html'+hash);
-  await page.tap('#btn-swap');await page.tap('#btn-compare');
+  await press(page,'#btn-swap',true);await press(page,'#btn-compare',true);
   assert.equal(await status(page),'MISMATCH');
   const r=await page.evaluate(()=>({over:document.documentElement.scrollWidth-document.documentElement.clientWidth,
    small:[...document.querySelectorAll('.steps-bar button,.buttons button')].filter(b=>b.getBoundingClientRect().height<44).length,

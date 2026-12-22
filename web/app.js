@@ -281,4 +281,6 @@ const ACTIONS={start:send,busy:()=>{},stopped:useRecorded,sent:swap,swap:compare
 $('go').addEventListener('click',()=>ACTIONS[S.phase]());
 $('proof').addEventListener('click',()=>{renderProof();$('d').showModal();});
 $('x').addEventListener('click',()=>$('d').close());
+// Return focus to "See the proof" ourselves: Safari and WebKit do not focus a button clicked with the mouse.
+$('d').addEventListener('close',()=>{if(!$('proof').hidden)$('proof').focus();});
 render();kick();

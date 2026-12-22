@@ -13,7 +13,7 @@ import {chromium,firefox,webkit} from 'playwright-core';
 import {server} from './serve.mjs';
 
 const PORT=4181,URL_=process.env.LIVE_URL||'http://127.0.0.1:'+PORT+'/';
-const SHOTS='evidence/screens/',LOG='evidence/live-browser-runs.txt';mkdirSync(SHOTS,{recursive:true});
+const SHOTS='evidence/screens/'+(['firefox','webkit'].includes(process.env.BROWSER)?process.env.BROWSER+'/':''),LOG='evidence/live-browser-runs.txt';mkdirSync(SHOTS,{recursive:true});
 const BROWSER=process.env.BROWSER||'edge',SOAK=Number(process.env.LIVE_SOAK||0),PAUSE=Number(process.env.LIVE_PAUSE||20);
 const DESKTOP={width:1270,height:731},PHONE={width:390,height:760};
 // Firefox has no mobile emulation in Playwright: the phone size there is the viewport only.
