@@ -1,0 +1,101 @@
+
+> libra@0.1.0 ci
+> node test.mjs && node test.mjs run1797956179834 && node --test test-findings.mjs && node build.mjs && node --test --test-concurrency=1 test-browser.mjs
+
+run1 1 reference MATCH { A: 0n, B: 0n }
+run1 2 swap customers MISMATCH { A: 660000000n, B: -660000000n }
+run1 3 rounded identifiers MISMATCH { A: -170000000n, B: 170000000n }
+run1 4 duplicate credit MISMATCH { A: 0n, B: 830000000n }
+run1 5 missing credit MISMATCH { A: 0n, B: -830000000n }
+run1 6 reverse and replay MATCH { A: 0n, B: 0n }
+run1 7 partial history INCONCLUSIVE 
+run1 8 wrong token INCONCLUSIVE 
+run1 9 other network INCONCLUSIVE 
+run1 10 unmapped ID INCONCLUSIVE 
+run1 11 conflicting event INCONCLUSIVE 
+run1 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run1 13 invalid units INVALID EXPORT 
+run1 14 invalid event INCONCLUSIVE 
+run1 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run1 PASS 15 offline cases
+run2 1 reference MATCH { A: 0n, B: 0n }
+run2 2 swap customers MISMATCH { A: 660000000n, B: -660000000n }
+run2 3 rounded identifiers MISMATCH { A: -170000000n, B: 170000000n }
+run2 4 duplicate credit MISMATCH { A: 0n, B: 830000000n }
+run2 5 missing credit MISMATCH { A: 0n, B: -830000000n }
+run2 6 reverse and replay MATCH { A: 0n, B: 0n }
+run2 7 partial history INCONCLUSIVE 
+run2 8 wrong token INCONCLUSIVE 
+run2 9 other network INCONCLUSIVE 
+run2 10 unmapped ID INCONCLUSIVE 
+run2 11 conflicting event INCONCLUSIVE 
+run2 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run2 13 invalid units INVALID EXPORT 
+run2 14 invalid event INCONCLUSIVE 
+run2 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run2 PASS 15 offline cases
+run3 1 reference MATCH { A: 0n, B: 0n }
+run3 2 swap customers MISMATCH { A: 0n, B: 0n }
+run3 3 rounded identifiers MISMATCH { A: -500000000n, B: 500000000n }
+run3 4 duplicate credit MISMATCH { A: 0n, B: 500000000n }
+run3 5 missing credit MISMATCH { A: 0n, B: -500000000n }
+run3 6 reverse and replay MATCH { A: 0n, B: 0n }
+run3 7 partial history INCONCLUSIVE 
+run3 8 wrong token INCONCLUSIVE 
+run3 9 other network INCONCLUSIVE 
+run3 10 unmapped ID INCONCLUSIVE 
+run3 11 conflicting event INCONCLUSIVE 
+run3 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run3 13 invalid units INVALID EXPORT 
+run3 14 invalid event INCONCLUSIVE 
+run3 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run3 PASS 15 offline cases
+run1797956179834 1 reference MATCH { A: 0n, B: 0n }
+run1797956179834 2 swap customers MISMATCH { A: 0n, B: 0n }
+run1797956179834 3 rounded identifiers MISMATCH { A: -500000000n, B: 500000000n }
+run1797956179834 4 duplicate credit MISMATCH { A: 0n, B: 500000000n }
+run1797956179834 5 missing credit MISMATCH { A: 0n, B: -500000000n }
+run1797956179834 6 reverse and replay MATCH { A: 0n, B: 0n }
+run1797956179834 7 partial history INCONCLUSIVE 
+run1797956179834 8 wrong token INCONCLUSIVE 
+run1797956179834 9 other network INCONCLUSIVE 
+run1797956179834 10 unmapped ID INCONCLUSIVE 
+run1797956179834 11 conflicting event INCONCLUSIVE 
+run1797956179834 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run1797956179834 13 invalid units INVALID EXPORT 
+run1797956179834 14 invalid event INCONCLUSIVE 
+run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run1797956179834 PASS 15 offline cases
+✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (18.7886ms)
+✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (7.4753ms)
+✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (18.1349ms)
+✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (20.1681ms)
+✔ adjacent routing IDs above 2^53 stay distinct through serialization (5.3909ms)
+✔ expected customer comes from the trusted route map, never from the journal (3.2492ms)
+✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (4.4466ms)
+✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (13.473ms)
+✔ CLI and engine produce identical findings and documented exit codes (13930.5843ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15981.2304
+Built dist/ with runs: run3, run1797956179834, run1, run2
+# time from open to both wrong rows (automated): 965 ms
+✔ desktop: open run3, compare, swap, find both rows, restore (5865.5332ms)
+✔ keyboard only: swap, compare, edit one row, restore (2056.9404ms)
+✔ mobile 390x844: readable, no horizontal overflow, findings visible (2046.1184ms)
+✔ imported local journals use the same checker as the CLI (16454.1198ms)
+✔ opens directly from disk with no server (871.8545ms)
+✔ fresh testnet run is labeled separately and finds the same swap (1100.3796ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30366.393

@@ -1,0 +1,12 @@
+[
+  {
+    "hash": "a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900",
+    "customer": "A",
+    "units": "500000000"
+  },
+  {
+    "hash": "dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c",
+    "customer": "B",
+    "units": "500000000"
+  }
+]

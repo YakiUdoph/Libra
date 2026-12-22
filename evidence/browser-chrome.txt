@@ -1,0 +1,19 @@
+
+> libra@0.1.0 test:browser
+> node --test --test-concurrency=1 test-browser.mjs
+
+# time from open to both wrong rows (automated): 999 ms
+✔ desktop: open run3, compare, swap, find both rows, restore (4407.6723ms)
+✔ keyboard only: swap, compare, edit one row, restore (1535.8574ms)
+✔ mobile 390x844: readable, no horizontal overflow, findings visible (2795.5775ms)
+✔ imported local journals use the same checker as the CLI (17073.542ms)
+✔ opens directly from disk with no server (878.7464ms)
+✔ fresh testnet run is labeled separately and finds the same swap (996.2684ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28674.7918

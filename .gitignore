@@ -1,0 +1,22 @@
+# Dependencies and local environments
+node_modules/
+.venv/
+__pycache__/
+
+# Build output (regenerate with npm run build)
+dist/
+web/generated/
+
+# Private: owner-only governance, research history and agent handoff instructions
+governance/
+research-history/
+CLAUDE.md
+BUILD_HANDOFF.md
+Libra_Claude_Prompt.txt
+
+# Private exports: real staging journals, working copies, route maps or scans from a wallet team
+staging-journal.json
+*-working-copy.json
+*.private.json
+private/
+exports/

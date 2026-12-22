@@ -1,0 +1,16 @@
+run1797956179834 1 reference MATCH { A: 0n, B: 0n }
+run1797956179834 2 swap customers MISMATCH { A: 0n, B: 0n }
+run1797956179834 3 rounded identifiers MISMATCH { A: -500000000n, B: 500000000n }
+run1797956179834 4 duplicate credit MISMATCH { A: 0n, B: 500000000n }
+run1797956179834 5 missing credit MISMATCH { A: 0n, B: -500000000n }
+run1797956179834 6 reverse and replay MATCH { A: 0n, B: 0n }
+run1797956179834 7 partial history INCONCLUSIVE 
+run1797956179834 8 wrong token INCONCLUSIVE 
+run1797956179834 9 other network INCONCLUSIVE 
+run1797956179834 10 unmapped ID INCONCLUSIVE 
+run1797956179834 11 conflicting event INCONCLUSIVE 
+run1797956179834 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run1797956179834 13 invalid units INVALID EXPORT 
+run1797956179834 14 invalid event INCONCLUSIVE 
+run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run1797956179834 PASS 15 offline cases

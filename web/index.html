@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Libra · Stellar deposit-to-customer check</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#result">Skip to result</a>
+<header class="top">
+  <div class="wrap">
+    <h1>Libra <span class="sub">Which deposit was credited to the wrong customer?</span></h1>
+    <p class="lede">Two confirmed Stellar testnet deposits of equal value arrive at one shared receiving contract with different routing IDs.
+      If a release swaps their customers, every balance still adds up. Libra checks each journal row against the ledger evidence and a trusted route map.</p>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <noscript><p class="panel warn">Libra needs JavaScript to run the local comparison. Nothing is sent over the network.</p></noscript>
+
+  <section class="panel sources" aria-labelledby="sources-h">
+    <h2 id="sources-h">Sources</h2>
+    <div class="source-grid">
+      <div>
+        <label for="run-select" class="field-label">Ledger evidence (read-only)</label>
+        <select id="run-select"></select>
+        <p id="evidence-label" class="tag"></p>
+        <p id="evidence-note" class="note"></p>
+      </div>
+      <div>
+        <span class="field-label">Journal under test</span>
+        <p id="journal-label" class="tag"></p>
+        <p id="journal-note" class="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel actions" aria-labelledby="actions-h">
+    <h2 id="actions-h">Actions</h2>
+    <div class="buttons">
+      <button type="button" id="btn-compare" class="primary">Compare</button>
+      <button type="button" id="btn-swap">Swap customers in local copy</button>
+      <button type="button" id="btn-restore">Restore original journal</button>
+      <button type="button" id="btn-import">Import journal JSON…</button>
+      <button type="button" id="btn-export">Export working copy</button>
+      <input type="file" id="file-input" accept=".json,application/json" hidden>
+    </div>
+    <p class="note">Edits change only a working copy in this browser tab. Ledger evidence and the original files are never modified. No wallet, account or network connection is used.</p>
+  </section>
+
+  <section class="panel result" id="result" tabindex="-1" aria-labelledby="result-h">
+    <h2 id="result-h">Result</h2>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <dl id="summary" class="summary"></dl>
+  </section>
+
+  <section class="panel" aria-labelledby="postings-h">
+    <h2 id="postings-h">Journal postings compared with ledger evidence</h2>
+    <p class="note">Rows that need attention are listed first. You can change a posted customer or amount in the working copy, then press Compare.</p>
+    <div id="postings" class="cards"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="evidence-h">
+    <h2 id="evidence-h">Ledger evidence</h2>
+    <p class="note">Decoded locally from the saved RPC events, so it stays readable if the explorer is down. Explorer links are only for lookup and may be unavailable.</p>
+    <div id="receipts" class="cards"></div>
+    <dl id="run-facts" class="facts"></dl>
+  </section>
+
+  <section class="panel" aria-labelledby="format-h">
+    <h2 id="format-h">Importing a staging journal</h2>
+    <p>Export your application's credit postings for this run as a JSON array. Each posting has
+      <code>hash</code> (64-character lowercase transaction hash from your own posting), <code>customer</code> (<code>"A"</code> or <code>"B"</code>) and
+      <code>units</code> (positive whole stroops as a string, for example <code>"500000000"</code> for 50 XLM).</p>
+    <p>Supported limits: Stellar testnet only, native test XLM, one receiving contract, two customers, one transfer per transaction, files up to 64,000 bytes and up to 200 rows.
+      The file is read in this tab and never uploaded. The CLI equivalent is <code>node trial.mjs run3 your-journal.json --text</code>.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p id="timer" class="note"></p>
+  <p class="note">Libra is a testnet consistency check for one controlled scenario. It does not move funds, correct real books or prove account ownership.</p>
+  <div id="announce" class="sr-only" aria-live="polite"></div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

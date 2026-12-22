@@ -1,0 +1,52 @@
+
+> libra-foundation@0.0.1 test
+> node test.mjs
+
+run1 1 reference MATCH { A: 0n, B: 0n }
+run1 2 swap customers MISMATCH { A: 660000000n, B: -660000000n }
+run1 3 rounded identifiers MISMATCH { A: -170000000n, B: 170000000n }
+run1 4 duplicate credit MISMATCH { A: 0n, B: 830000000n }
+run1 5 missing credit MISMATCH { A: 0n, B: -830000000n }
+run1 6 reverse and replay MATCH { A: 0n, B: 0n }
+run1 7 partial history INCONCLUSIVE 
+run1 8 wrong token INCONCLUSIVE 
+run1 9 other network INCONCLUSIVE 
+run1 10 unmapped ID INCONCLUSIVE 
+run1 11 conflicting event INCONCLUSIVE 
+run1 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run1 13 invalid units INVALID EXPORT 
+run1 14 invalid event INCONCLUSIVE 
+run1 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run1 PASS 15 offline cases
+run2 1 reference MATCH { A: 0n, B: 0n }
+run2 2 swap customers MISMATCH { A: 660000000n, B: -660000000n }
+run2 3 rounded identifiers MISMATCH { A: -170000000n, B: 170000000n }
+run2 4 duplicate credit MISMATCH { A: 0n, B: 830000000n }
+run2 5 missing credit MISMATCH { A: 0n, B: -830000000n }
+run2 6 reverse and replay MATCH { A: 0n, B: 0n }
+run2 7 partial history INCONCLUSIVE 
+run2 8 wrong token INCONCLUSIVE 
+run2 9 other network INCONCLUSIVE 
+run2 10 unmapped ID INCONCLUSIVE 
+run2 11 conflicting event INCONCLUSIVE 
+run2 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run2 13 invalid units INVALID EXPORT 
+run2 14 invalid event INCONCLUSIVE 
+run2 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run2 PASS 15 offline cases
+run3 1 reference MATCH { A: 0n, B: 0n }
+run3 2 swap customers MISMATCH { A: 0n, B: 0n }
+run3 3 rounded identifiers MISMATCH { A: -500000000n, B: 500000000n }
+run3 4 duplicate credit MISMATCH { A: 0n, B: 500000000n }
+run3 5 missing credit MISMATCH { A: 0n, B: -500000000n }
+run3 6 reverse and replay MATCH { A: 0n, B: 0n }
+run3 7 partial history INCONCLUSIVE 
+run3 8 wrong token INCONCLUSIVE 
+run3 9 other network INCONCLUSIVE 
+run3 10 unmapped ID INCONCLUSIVE 
+run3 11 conflicting event INCONCLUSIVE 
+run3 12 unknown hash MISMATCH { A: 0n, B: 0n }
+run3 13 invalid units INVALID EXPORT 
+run3 14 invalid event INCONCLUSIVE 
+run3 15 one stroop off MISMATCH { A: 1n, B: 0n }
+run3 PASS 15 offline cases
