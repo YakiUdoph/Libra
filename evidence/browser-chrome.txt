@@ -1,23 +1,22 @@
-
-> libra@0.1.0 test:browser
-> node --test --test-concurrency=1 test-browser.mjs
-
-# time from open to both wrong rows (automated): 899 ms
-✔ desktop: open run3, compare, swap, find both rows, restore (4690.0527ms)
-✔ keyboard only: swap, compare, edit one row, restore (1674.1825ms)
-✔ mobile 390x844: readable, no horizontal overflow, findings visible (2250.3938ms)
-✔ imported local journals use the same checker as the CLI (14062.506ms)
-✔ opens directly from disk with no server (838.913ms)
-✔ fresh testnet run is labeled separately and finds the same swap (1333.306ms)
-✔ first screen links to wallet mode without displacing the run3 demo (1679.2653ms)
-✔ wallet page: 21 recorded deposits, unrouted deposits reported, swap inside one transaction found by event ID (5364.2736ms)
-✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (2605.7985ms)
-✔ wallet page: keyboard only and 390px mobile (4849.0778ms)
-ℹ tests 10
+# BROWSER=chrome, 2026-12-22T17:09Z
+# time from open to both wrong rows (automated): 1006 ms
+✔ desktop: open run3, compare, swap, find both rows, restore (4860.4618ms)
+✔ keyboard only: swap, compare, edit one row, restore (1463.3775ms)
+✔ mobile 390x844: readable, no horizontal overflow, findings visible (2537.5183ms)
+✔ imported local journals use the same checker as the CLI (13970.8735ms)
+✔ opens directly from disk with no server (786.4917ms)
+✔ fresh testnet run is labeled separately and finds the same swap (1269.7884ms)
+✔ one click from the first screen opens the 5-customer proof run; the swap works there with no setup (4592.243ms)
+✔ wallet page: all 21 deposits; unrouted deposits reported; no network requests (1901.3858ms)
+✔ wallet page: text-memo run shows number 123 and text "123" as different routes (2301.3715ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (1997.8088ms)
+✔ wallet page: keyboard only and 390px mobile (4486.2944ms)
+✔ screenshots: first screen and wallet page as opened, desktop 1280x900 and mobile 390x844 (4542.8313ms)
+ℹ tests 12
 ℹ suites 0
-ℹ pass 10
+ℹ pass 12
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 40600.908
+ℹ duration_ms 45982.4909

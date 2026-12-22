@@ -60,21 +60,39 @@ export function parseEnvelope(envelopeXdr,expectedHash){
  return {tx,inner,hash,source:inner.source};
 }
 
-// Decodes the deposit carried by one operation: sender, destination, routing ID and exact amount.
+// Typed routing value. Numeric IDs (W, M, MemoID) and text memos never compare equal: {type:'id',value:'123'}
+// and {type:'text',value:'123'} are different keys. Text must be valid UTF-8; anything else is kept as hex.
+const utf8=new TextDecoder('utf-8',{fatal:true});
+export const routingKey=r=>r?r.type+':'+r.value:null;
+export const sameRouting=(a,b)=>routingKey(a)===routingKey(b);
+export function routingFromBytes(type,bytes){
+ const raw=bytes instanceof Uint8Array?bytes:Uint8Array.from(bytes??[]);
+ if(type==='text'){try{return {type:'text',value:utf8.decode(raw)};}catch{return {type:'text-invalid',value:hex(raw)};}}
+ return {type:'bytes',value:hex(raw)};
+}
+export function routingFromMemo(memo){
+ if(!memo||memo.type==='none')return null;
+ if(memo.type==='id')return {type:'id',value:BigInt(memo.value).toString()};
+ const raw=typeof memo.value==='string'?new TextEncoder().encode(memo.value):memo.value;
+ return routingFromBytes(memo.type==='text'?'text':'bytes',raw);
+}
+const idRouting=id=>id==null?null:{type:'id',value:String(id)};
+
+// Decodes the deposit carried by one operation: sender, destination, typed routing and exact amount.
 export function depositFromOperation({inner},opIndex,token){
  const op=inner.operations[opIndex];
  need(op,'The signed envelope has no operation '+opIndex+'.');
  const from=op.source??inner.source;
  const fromBase=splitAddress(from).base;
  const memo=inner.memo;
- const memoRouting=memo?.type==='id'?BigInt(memo.value):memo?.type==='text'?(typeof memo.value==='string'?memo.value:new TextDecoder().decode(memo.value)):memo?.type==='none'||!memo?null:'unsupported-memo';
+ const memoRouting=routingFromMemo(memo);
  if(op.type==='payment'){
   need(op.asset.isNative(),'Operation '+opIndex+' pays an asset other than native XLM.');
   const to=splitAddress(op.destination);
-  return {kind:'classic payment',from:fromBase,to:to.base,routingId:to.routingId??memoRouting,amount:stroopsFromDecimal(op.amount),muxed:to.routingId!=null,memo:memo?.type??'none'};
+  return {kind:'classic payment',from:fromBase,to:to.base,routing:idRouting(to.routingId)??memoRouting,amount:stroopsFromDecimal(op.amount),muxed:to.routingId!=null,memo:memo?.type??'none'};
  }
  if(op.type==='createAccount'){
-  return {kind:'create account',from:fromBase,to:op.destination,routingId:memoRouting,amount:stroopsFromDecimal(op.startingBalance),muxed:false,memo:memo?.type??'none'};
+  return {kind:'create account',from:fromBase,to:op.destination,routing:memoRouting,amount:stroopsFromDecimal(op.startingBalance),muxed:false,memo:memo?.type??'none'};
  }
  if(op.type==='invokeHostFunction'){
   const inv=op.func?.invokeContract;
@@ -85,7 +103,7 @@ export function depositFromOperation({inner},opIndex,token){
   const [a,b,c]=inv.args.map(x=>scValToNative(x));
   const to=splitAddress(b);
   need(typeof c==='bigint','Operation '+opIndex+' has a non-integer amount.');
-  return {kind:'contract transfer',from:splitAddress(a).base,to:to.base,routingId:to.routingId,amount:c,muxed:to.routingId!=null,destination:b,memo:'none'};
+  return {kind:'contract transfer',from:splitAddress(a).base,to:to.base,routing:idRouting(to.routingId),amount:c,muxed:to.routingId!=null,destination:b,memo:'none'};
  }
  need(false,'Operation '+opIndex+' ('+op.type+') is not a supported deposit type. Supported: native payment, create account and direct native asset transfer.');
 }

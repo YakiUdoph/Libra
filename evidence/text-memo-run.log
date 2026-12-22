@@ -1,0 +1,20 @@
+MemoID 123 (alice) 1fd031d9241d77d6b02a04abdfdbaa55946c75983feb4e401d660f5dce22db18 6387003
+MemoText "123" (bob) ab7f536229f96c2eadcd654577ac08c7546997d53c10dbebea6376fd1ad759b8 6387004
+MemoText "123" again (bob) 327859f3c1f31325f517bd0d8bf5bda5576958300ffac91275312c5a0cb389bb 6387005
+MemoText "café-7" (carol) 6ed6040531c371179388b72bda905a8f1fb1db1ee6300b361f764217e8753219 6387006
+One transaction, two payments under MemoText "café-7" (carol) b60b288e2ee4be8b6880e0e1d049dac22e842053693f003f054517b4128de9bb 6387007
+M address id 124 (dave) 1df37706c4a8841f5d8773d7814fccbe4c1f06cf9a65484d890601aad7195ceb 6387008
+MemoText "00123" (not in the route map) 0776ce30fbb755e946d2c669475e7c6b990d047b8fbfdfa8591f4506bc75866d 6387009
+MemoText with bytes that are not UTF-8 ce19b163dab6136847e6f45f40b530acc72c692dc2c8e0fb17c48faecf257aed 6387010
+MemoHash c417fd7dac769479f151dda41067e9d6596ff56c88ca90b623a72fabe662b5f4 6387011
+MemoID 123 (alice) → {"bigint":"123"}
+MemoText "123" (bob) → {"string":"123","utf8hex":"313233"}
+MemoText "123" again (bob) → {"string":"123","utf8hex":"313233"}
+MemoText "café-7" (carol) → {"string":"café-7","utf8hex":"636166c3a92d37"}
+One transaction, two payments under MemoText "café-7" (carol) → {"string":"café-7","utf8hex":"636166c3a92d37"}
+One transaction, two payments under MemoText "café-7" (carol) → {"string":"café-7","utf8hex":"636166c3a92d37"}
+M address id 124 (dave) → {"bigint":"124"}
+MemoText "00123" (not in the route map) → {"string":"00123","utf8hex":"3030313233"}
+MemoText with bytes that are not UTF-8 → {"bytes":"ff313233"}
+MemoHash → {"bytes":"0707070707070707070707070707070707070707070707070707070707070707"}
+wallets/text1797958655882 ledgers 6387003 - 6387011

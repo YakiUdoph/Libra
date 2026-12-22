@@ -11,3 +11,7 @@ out('swapped-same-tx',swap(base,multi[0],multi[1]));      // alice and bob, 5 XL
 out('no-event-ids',base.map(({eventId,...r})=>r));        // multi-deposit transaction posted without event IDs
 out('missing-and-duplicate',[...base.filter((r,i)=>i!==3),base[0]]);
 out('invalid-customer',base.map((r,i)=>i===2?{...r,customer:''}:r));
+
+// Text-memo run (22 Dec): swap alice (MemoID 123, 10 XLM) and bob (MemoText "123", 10 XLM). Same amount, same digits, different type.
+const text=JSON.parse(readFileSync(new URL('../wallets/text1797958655882/journal.json',import.meta.url),'utf8'));
+writeFileSync(new URL('text-swapped-number-and-text-123.json',import.meta.url),JSON.stringify(swap(text,0,1),null,2)+'\n');

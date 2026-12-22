@@ -5,7 +5,7 @@
 import {open} from 'node:fs/promises';
 import {join} from 'node:path';
 import {serialize,formatXlm} from './check.mjs';
-import {checkWallet,WALLET_LIMITS} from './wallet.mjs';
+import {checkWallet,showRouting,WALLET_LIMITS} from './wallet.mjs';
 
 async function readJson(path){
  const f=await open(path,'r');
@@ -30,7 +30,7 @@ function text(r,label){
   out.push('  transaction   '+f.hash);
   if(f.eventId)out.push('  event ID      '+f.eventId+(f.ledger?' (ledger '+f.ledger+')':''));
   if(f.candidates)out.push('  event IDs     '+f.candidates.join(', '));
-  if(f.routingId!=null||f.routingKind)out.push('  routing       '+(f.routingId??'none')+(f.routingKind?' ('+f.routingKind+')':''));
+  if(f.routingId!=null||f.routingKind)out.push('  routing       '+showRouting(f.routingType,f.routingId)+(f.routingKind?' · '+f.routingKind:''));
   out.push('  expected      '+(f.kind==='ambiguous-posting'?'unknown until the posting names one of the event IDs above':(f.expectedCustomer??'no customer from the route map')+', '+xlm(f.expectedUnits)));
   out.push('  journal       '+(f.observedCustomer?f.observedCustomer+', '+xlm(f.observedUnits):'no posting'));
  }

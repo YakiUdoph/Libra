@@ -1,0 +1,108 @@
+[
+  {
+    "id": "0027431969004470272-0000000000",
+    "hash": "1fd031d9241d77d6b02a04abdfdbaa55946c75983feb4e401d660f5dce22db18",
+    "label": "MemoID 123 (alice)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAAAHs=",
+    "amount": "100000000",
+    "toMuxedId": {
+      "bigint": "123"
+    }
+  },
+  {
+    "id": "0027431973299429376-0000000000",
+    "hash": "ab7f536229f96c2eadcd654577ac08c7546997d53c10dbebea6376fd1ad759b8",
+    "label": "MemoText \"123\" (bob)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAAzEyMwA=",
+    "amount": "100000000",
+    "toMuxedId": {
+      "string": "123",
+      "utf8hex": "313233"
+    }
+  },
+  {
+    "id": "0027431977594413056-0000000000",
+    "hash": "327859f3c1f31325f517bd0d8bf5bda5576958300ffac91275312c5a0cb389bb",
+    "label": "MemoText \"123\" again (bob)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAACYloAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAAzEyMwA=",
+    "amount": "40000000",
+    "toMuxedId": {
+      "string": "123",
+      "utf8hex": "313233"
+    }
+  },
+  {
+    "id": "0027431981889368064-0000000000",
+    "hash": "6ed6040531c371179388b72bda905a8f1fb1db1ee6300b361f764217e8753219",
+    "label": "MemoText \"café-7\" (carol)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAADk4cAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAB2NhZsOpLTcA",
+    "amount": "60000000",
+    "toMuxedId": {
+      "string": "café-7",
+      "utf8hex": "636166c3a92d37"
+    }
+  },
+  {
+    "id": "0027431986184347648-0000000000",
+    "hash": "b60b288e2ee4be8b6880e0e1d049dac22e842053693f003f054517b4128de9bb",
+    "label": "One transaction, two payments under MemoText \"café-7\" (carol)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAABycOAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAB2NhZsOpLTcA",
+    "amount": "30000000",
+    "toMuxedId": {
+      "string": "café-7",
+      "utf8hex": "636166c3a92d37"
+    }
+  },
+  {
+    "id": "0027431986184347649-0000000000",
+    "hash": "b60b288e2ee4be8b6880e0e1d049dac22e842053693f003f054517b4128de9bb",
+    "label": "One transaction, two payments under MemoText \"café-7\" (carol)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAABycOAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAAB2NhZsOpLTcA",
+    "amount": "30000000",
+    "toMuxedId": {
+      "string": "café-7",
+      "utf8hex": "636166c3a92d37"
+    }
+  },
+  {
+    "id": "0027431990479302656-0000000000",
+    "hash": "1df37706c4a8841f5d8773d7814fccbe4c1f06cf9a65484d890601aad7195ceb",
+    "label": "M address id 124 (dave)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAFAAAAAAAAAHw=",
+    "amount": "50000000",
+    "toMuxedId": {
+      "bigint": "124"
+    }
+  },
+  {
+    "id": "0027431994774265856-0000000000",
+    "hash": "0776ce30fbb755e946d2c669475e7c6b990d047b8fbfdfa8591f4506bc75866d",
+    "label": "MemoText \"00123\" (not in the route map)",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAABMS0AAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAABTAwMTIzAAAA",
+    "amount": "20000000",
+    "toMuxedId": {
+      "string": "00123",
+      "utf8hex": "3030313233"
+    }
+  },
+  {
+    "id": "0027431999069241344-0000000000",
+    "hash": "ce19b163dab6136847e6f45f40b530acc72c692dc2c8e0fb17c48faecf257aed",
+    "label": "MemoText with bytes that are not UTF-8",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAmJaAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAABP8xMjM=",
+    "amount": "10000000",
+    "toMuxedId": {
+      "bytes": "ff313233"
+    }
+  },
+  {
+    "id": "0027432003364233216-0000000000",
+    "hash": "c417fd7dac769479f151dda41067e9d6596ff56c88ca90b623a72fabe662b5f4",
+    "label": "MemoHash",
+    "valueXdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAmJaAAAAADwAAAAt0b19tdXhlZF9pZAAAAAANAAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+    "amount": "10000000",
+    "toMuxedId": {
+      "bytes": "0707070707070707070707070707070707070707070707070707070707070707"
+    }
+  }
+]

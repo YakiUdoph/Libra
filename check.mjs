@@ -87,7 +87,7 @@ function verifyEnvelopes(m,env,expected){
    const d=depositFromOperation(parsed[m.hashes.indexOf(x.hash)],at.opIndex,token);
    need(d.kind==='contract transfer'&&d.from===m.sender,'The signed envelope for event '+x.eventId+' is not a transfer from the sender.');
    need(d.to===m.pool&&d.destination===x.w,'The signed envelope for event '+x.eventId+' pays a different destination than the event.');
-   need(d.routingId===BigInt(x.routingId),'The signed envelope for event '+x.eventId+' carries routing ID '+d.routingId+', but the event reports '+x.routingId+'.');
+   need(d.routing?.type==='id'&&d.routing.value===x.routingId,'The signed envelope for event '+x.eventId+' carries routing ID '+d.routing?.value+', but the event reports '+x.routingId+'.');
    need(d.amount===x.units,'The signed envelope for event '+x.eventId+' pays '+d.amount+' stroops, but the event reports '+x.units+'.');
   }
  }catch(err){if(err instanceof Unverified)need(false,err.message);throw err;}

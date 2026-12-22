@@ -1,0 +1,21 @@
+{
+  "receiving": "GAJT25EBI66VLY6BHXGWIUWDZ4WX3PL6VHETL7S66OACTNR2PZ7VWEK6",
+  "routes": [
+    {
+      "routingId": "123",
+      "customer": "alice"
+    },
+    {
+      "memoText": "123",
+      "customer": "bob"
+    },
+    {
+      "memoText": "café-7",
+      "customer": "carol"
+    },
+    {
+      "routingId": "124",
+      "customer": "dave"
+    }
+  ]
+}

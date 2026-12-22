@@ -83,6 +83,7 @@ a{color:#0b4f8a}
 .grid td .id{font-size:12.5px}
 .grid select{min-height:36px;padding:4px 8px}
 .steps li{margin:6px 0}
+.tryit{margin:10px 0 0;padding:8px 12px;border-left:4px solid var(--info);background:var(--info-bg)}
 .steps code{overflow-wrap:anywhere}
 .warn{color:var(--warn);background:var(--warn-bg)}
 @media (max-width:760px){

@@ -21,7 +21,7 @@ test('real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every en
  const r=checkWallet(structuredClone(full));
  assert.equal(r.scope.events,21);assert.equal(r.scope.transactions,18);assert.equal(r.scope.pages,5);
  assert.equal(new Set(r.deposits.filter(d=>d.expectedCustomer).map(d=>d.expectedCustomer)).size,5);
- assert.deepEqual([...new Set(r.deposits.map(d=>d.routingKind))].sort(),['M address','memo ID','none','text memo']);
+ assert.deepEqual([...new Set(r.deposits.map(d=>d.routingKind))].sort(),['M address','memo ID','memo text','none']);
  assert.equal(r.rows.length,18);assert.ok(r.rows.every(x=>x.status==='MATCHED'));
  for(const b of Object.values(r.balances))assert.equal(b.difference,0n);
  // The plan's 21 deposits all appear, with the event IDs the plan derived from RPC application order.
@@ -29,13 +29,14 @@ test('real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every en
  assert.deepEqual(r.deposits.map(d=>d.eventId).sort(),planned);
 });
 
-test('deposits with no routing ID, an unknown one or a text memo are reported, never assigned',()=>{
+test('deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002',()=>{
  const r=checkWallet(structuredClone(full));
  assert.equal(r.status,'MISMATCH');
  assert.deepEqual(r.findings.map(f=>[f.kind,f.routingId,f.expectedUnits]),
-  [['no-routing-id',null,30000000n],['unknown-routing-id','9999',20000000n],['unsupported-routing-id','1002',10000000n]]);
+  [['no-routing-id',null,30000000n],['unknown-routing-id','9999',20000000n],['unknown-routing-id','1002',10000000n]]);
+ assert.deepEqual(r.findings.map(f=>f.routingType),[null,'id','text']);
  assert.equal(r.totals.unrouted,60000000n);
- assert.equal(r.deposits.find(d=>d.routingKind==='text memo').expectedCustomer,null,'text memo "1002" is not treated as bob');
+ assert.equal(r.deposits.find(d=>d.routingKind==='memo text').expectedCustomer,null,'text "1002" is not treated as bob, who owns number 1002');
 });
 
 test('routed-only range is a clean MATCH',()=>{
@@ -94,7 +95,7 @@ test('incomplete coverage is INCONCLUSIVE',()=>{
 test('signed envelopes must agree with events on hash, destination, routing ID and amount',()=>{
  const cases={
   'amount changed in event':[x=>reencode(x.scan.events[0],v=>v.amount+=1n),/pays 250000000 stroops, but the event reports 250000001/],
-  'routing ID changed in event':[x=>reencode(x.scan.events[1],v=>v.to_muxed_id=1003n),/carries routing ID 1002, but the event reports 1003/],
+  'routing ID changed in event':[x=>reencode(x.scan.events[1],v=>v.to_muxed_id=1003n),/carries routing number 1002, but the event reports number 1003/],
   'envelope swapped between transactions':[x=>{const t=x.envelopes.transactions;[t[0].envelopeXdr,t[1].envelopeXdr]=[t[1].envelopeXdr,t[0].envelopeXdr];},/does not hash to/],
   'envelope missing':[x=>x.envelopes.transactions.splice(2,1),/signed envelope .* is missing/],
   'conflicting duplicate event':[x=>{const p=x.scan.pages.at(-1);p.count++;p.kept++;x.scan.events.push({...x.scan.events.at(-1),value:x.scan.events[0].value});},/conflicting/]
@@ -127,4 +128,52 @@ test('CLI and engine agree; exit codes 0, 1 and 2',()=>{
  assert.equal(sw.code,1);assert.equal(sw.out.trim(),serialize(run(routedOnly,x=>x.journal=fx('swapped-same-tx'))));
  assert.equal(cli('scans/expired-range',W+'/routes.json',W+'/journal.json').code,2);
  assert.equal(cli(W+'/evidence-routed-only',W+'/routes.json','fixtures/invalid-not-json.json').code,2);
+});
+
+// ---------- text memos (throwaway run, 22 Dec 2026) ----------
+const T='wallets/text1797958655882';
+const text={scan:J(T+'/evidence/scan.json'),envelopes:J(T+'/evidence/envelopes.json'),routes:J(T+'/routes.json'),journal:J(T+'/journal.json')};
+const textRouted={...text,scan:J(T+'/evidence-routed-only/scan.json'),envelopes:J(T+'/evidence-routed-only/envelopes.json')};
+const reencodeRouting=(ev,val)=>{const v=scValToNative(xdr.ScVal.fromXDR(ev.value,'base64'));
+ ev.value=xdr.ScVal.scvMap([new xdr.ScMapEntry({key:nativeToScVal('amount',{type:'symbol'}),val:nativeToScVal(v.amount,{type:'i128'})}),
+  new xdr.ScMapEntry({key:nativeToScVal('to_muxed_id',{type:'symbol'}),val})]).toXDR('base64');};
+
+test('text memos route to customers; number 123 and text "123" stay separate',()=>{
+ const r=checkWallet(structuredClone(text));
+ const by=k=>r.deposits.filter(d=>d.routingType+':'+d.routingId===k).map(d=>d.expectedCustomer);
+ assert.deepEqual(by('id:123'),['alice']);
+ assert.deepEqual(by('text:123'),['bob','bob']);
+ assert.deepEqual(by('text:café-7'),['carol','carol','carol']);
+ assert.deepEqual(by('id:124'),['dave']);
+ assert.equal(new Set(r.deposits.filter(d=>d.routingId==='café-7').map(d=>d.eventId)).size,3,'two of them share one transaction, separated by event ID');
+ assert.ok(r.rows.every(x=>x.status==='MATCHED'));
+ assert.deepEqual(r.findings.map(f=>[f.kind,f.routingType,f.routingId]),[
+  ['unknown-routing-id','text','00123'],['unsupported-routing-id','text-invalid','ff313233'],['unsupported-routing-id','bytes','07'.repeat(32)]]);
+ assert.equal(checkWallet(structuredClone(textRouted)).status,'MATCH');
+});
+
+test('a route for one type never catches the other type',()=>{
+ const onlyNumber=run(text,x=>x.routes.routes=[{routingId:'123',customer:'alice'}]);
+ assert.ok(onlyNumber.deposits.filter(d=>d.routingType==='text'&&d.routingId==='123').every(d=>d.routing==='unknown-routing-id'&&d.expectedCustomer===null));
+ const onlyText=run(text,x=>x.routes.routes=[{memoText:'123',customer:'bob'}]);
+ assert.equal(onlyText.deposits.find(d=>d.routingType==='id'&&d.routingId==='123').routing,'unknown-routing-id');
+ const sw=run(textRouted,x=>x.journal=J('fixtures/text-swapped-number-and-text-123.json'));
+ assert.deepEqual(sw.findings.map(f=>[f.kind,f.routingType,f.routingId,f.expectedCustomer,f.observedCustomer]),
+  [['wrong-customer','id','123','alice','bob'],['wrong-customer','text','123','bob','alice']]);
+ for(const b of Object.values(sw.balances))assert.equal(b.difference,0n);
+});
+
+test('text routing must agree with the signed envelope in type and value',()=>{
+ const i=text.scan.events.findIndex(e=>e.hash===J(T+'/plan.json').transactions[1].hash); // text "123"
+ const asNumber=run(text,x=>reencodeRouting(x.scan.events[i],nativeToScVal(123n,{type:'u64'})));
+ assert.equal(asNumber.status,'INCONCLUSIVE');assert.match(asNumber.reason,/carries routing text "123", but the event reports number 123/);
+ const otherText=run(text,x=>reencodeRouting(x.scan.events[i],nativeToScVal('124',{type:'string'})));
+ assert.equal(otherText.status,'INCONCLUSIVE');assert.match(otherText.reason,/text "123", but the event reports text "124"/);
+});
+
+test('text route map entries are validated',()=>{
+ assert.match(run(text,x=>x.routes.routes.push({memoText:'x'.repeat(29),customer:'zed'})).reason,/1–28 bytes/);
+ assert.match(run(text,x=>x.routes.routes.push({memoText:'123',routingId:'5',customer:'zed'})).reason,/exactly one of routingId/);
+ assert.match(run(text,x=>x.routes.routes.push({memoText:'123',customer:'zed'})).reason,/memo text "123" is listed twice/);
+ assert.equal(run(text,x=>x.routes.routes.push({memoText:'124',customer:'zed'})).status,'MISMATCH','text "124" may coexist with number 124');
 });

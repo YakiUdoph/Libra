@@ -1,6 +1,6 @@
 // Libra wallet page. Runs the shared wallet.mjs locally against embedded or imported evidence. No network.
 import {serialize} from '../check.mjs';
-import {checkWallet,WALLET_LIMITS} from '../wallet.mjs';
+import {checkWallet,showRouting,WALLET_LIMITS} from '../wallet.mjs';
 import SAMPLES from './generated/wallets.js';
 import {$,h,clone,announce,xlm,signed,ident,kv,download} from './ui.js';
 
@@ -61,7 +61,7 @@ function findingCard(f){
     kv([
       ['Expected',f.kind==='ambiguous-posting'?'Unknown until the posting names one event ID':f.expectedCustomer?f.expectedCustomer+', '+xlm(f.expectedUnits):'No customer from the route map'+(f.expectedUnits!=null?', '+xlm(f.expectedUnits):'')],
       ['Journal',f.observedCustomer?f.observedCustomer+', '+xlm(f.observedUnits)+(f.postedRows?.length?' (row '+f.postedRows.join(', ')+')':''):'No posting'],
-      f.routingId!=null||f.routingKind?['Routing',(f.routingId??'none')+(f.routingKind?' · '+f.routingKind:'')]:null,
+      f.routingId!=null||f.routingKind?['Routing',showRouting(f.routingType,f.routingId)+(f.routingKind?' · '+f.routingKind:'')]:null,
       ['Transaction',ident(f.hash,'transaction hash',{tx:true})],
       f.eventId?['Event ID',h('span',{},ident(f.eventId,'event ID'),f.ledger?' ledger '+f.ledger:'')]:null,
       f.candidates?['Event IDs in this transaction',h('span',{},f.candidates.map(c=>h('span',{class:'id'},c+' ')))]:null
@@ -82,7 +82,7 @@ function renderTables(){
   table('balances',['Customer','Expected','Posted','Difference'],r?.balances?Object.entries(r.balances).map(([c,b])=>[c,xlm(b.expected),xlm(b.posted),h('strong',{},signed(b.difference))]):[]);
   table('deposits',['Event ID','Transaction','Ledger','Routing','Customer','Amount','Posted rows'],
     r?.deposits?r.deposits.map(d=>[h('span',{class:'id'},d.eventId),h('span',{class:'id'},d.hash.slice(0,16)+'…'),String(d.ledger),
-      (d.routingId??'none')+' · '+d.routingKind,d.expectedCustomer??h('span',{class:'flag'},d.routing.replaceAll('-',' ')),xlm(d.amount),d.postedRows.join(', ')||'—']):[]);
+      showRouting(d.routingType,d.routingId)+' · '+d.routingKind,d.expectedCustomer??h('span',{class:'flag'},d.routing.replaceAll('-',' ')),xlm(d.amount),d.postedRows.join(', ')||'—']):[]);
   const customers=[...new Set((state.routes?.routes??[]).map(x=>x.customer))].sort();
   table('journal',['Row','Customer','Units (stroops)','Transaction','Event ID','Status'],
     (Array.isArray(state.journal)?state.journal:[]).map((row,i)=>{
@@ -110,12 +110,13 @@ function restore(){
   state.edited.clear();compare();
 }
 function swap(){
-  // Two equal deposits to different customers inside one multi-deposit transaction, identified by event ID.
+  // Two equal deposits credited to different customers. Prefer a pair inside one multi-deposit transaction
+  // (told apart only by event ID); otherwise the first equal pair.
   const j=state.journal;
   if(!Array.isArray(j))return;
-  const idx=j.map((r,i)=>r?.eventId?i:-1).filter(i=>i>=0);
-  const pair=idx.flatMap((a,n)=>idx.slice(n+1).map(b=>[a,b])).find(([a,b])=>j[a].hash===j[b].hash&&j[a].units===j[b].units&&j[a].customer!==j[b].customer);
-  if(!pair)return announce('No two equal deposits to different customers share a transaction in this journal.');
+  const all=j.flatMap((r,a)=>j.slice(a+1).map((s,n)=>[a,a+1+n])).filter(([a,b])=>j[a].units===j[b].units&&j[a].customer!==j[b].customer);
+  const pair=all.find(([a,b])=>j[a].eventId&&j[a].hash===j[b].hash)??all[0];
+  if(!pair)return announce('No two equal deposits credited to different customers in this journal.');
   const [a,b]=pair;[j[a].customer,j[b].customer]=[j[b].customer,j[a].customer];
   state.edited.add(a+1);state.edited.add(b+1);state.stale=true;renderAll();
   announce('Swapped the customers on rows '+(a+1)+' and '+(b+1)+' in the local copy. Press Compare.');
@@ -151,7 +152,12 @@ async function importFiles(files){
 function init(){
   const sel=$('sample-select');
   SAMPLES.forEach((s,i)=>sel.append(h('option',{value:i},s.meta.title)));
-  sel.addEventListener('change',()=>{state.sample=Number(sel.value);restore();});
+  // Deep link: wallet.html#proof, #text, ... opens that sample directly.
+  const want=SAMPLES.findIndex(s=>'#'+s.meta.id===location.hash);
+  if(want>=0){state.sample=want;sel.value=String(want);}
+  const tryit=()=>{document.getElementById('tryit').hidden=SAMPLES[state.sample]?.meta.id!=='proof';};
+  tryit();
+  sel.addEventListener('change',()=>{state.sample=Number(sel.value);tryit();restore();});
   $('btn-compare').addEventListener('click',compare);
   $('btn-swap').addEventListener('click',swap);
   $('btn-restore').addEventListener('click',restore);

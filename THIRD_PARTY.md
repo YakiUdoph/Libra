@@ -1,5 +1,7 @@
 # Third-party components
 
+Libra itself is released under the MIT License ([LICENSE](LICENSE)). The components below keep their own licenses.
+
 | Component | Version | License | Use |
 |---|---|---|---|
 | @stellar/stellar-sdk (JavaScript) | 17.5.0 | Apache-2.0 | XDR decoding, address encoding (bundled into dist/app.js via the `/base` entry); RPC in live.mjs and read.mjs |

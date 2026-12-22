@@ -162,43 +162,64 @@ async function openWallet(viewport,extra){
  await o.page.goto(URL_+'wallet.html');
  return o;
 }
-test('first screen links to wallet mode without displacing the run3 demo',async()=>{
- const {page}=await open({width:1280,height:900});
+test('one click from the first screen opens the 5-customer proof run; the swap works there with no setup',async()=>{
+ const {page,problems}=await open({width:1280,height:900});
  assert.equal(await status(page),'MATCH');
- assert.match(await page.locator('#evidence-note').textContent(),/ledgers 6335710–6335712/);
- await page.click('a[href="wallet.html"]');
- await page.waitForURL(/wallet\.html$/);
- assert.equal(await page.locator('#evidence-label').textContent(),'RECORDED TESTNET SCAN');
- await page.close();
-});
-
-test('wallet page: 21 recorded deposits, unrouted deposits reported, swap inside one transaction found by event ID',async()=>{
- const {page,problems,requests}=await openWallet({width:1280,height:900});
- assert.equal(await status(page),'MISMATCH');
- assert.equal(await page.locator('#deposits tbody tr').count(),21);
- assert.equal(await page.locator('#journal tbody tr').count(),18);
- const f=await page.locator('#findings').textContent();
- for(const s of ['DEPOSIT HAS NO ROUTING ID','NOT IN THE ROUTE MAP','UNSUPPORTED ROUTING ID'])assert.ok(f.includes(s),s);
- assert.match(await page.locator('#scope').textContent(),/5 RPC pages read in sequence/);
- await page.screenshot({path:SHOTS+'wallet-1-full-range.png',fullPage:true});
-
- await page.selectOption('#sample-select',{index:1});
+ assert.match(await page.locator('#evidence-note').textContent(),/ledgers 6335710–6335712/,'run3 stays the first screen');
+ await page.click('a[href="wallet.html#proof"]');
+ await page.waitForURL(/wallet\.html#proof$/);
+ assert.equal(await page.locator('#sample-select option:checked').textContent(),'5-customer proof run · 18 routed deposits');
+ assert.equal(await page.locator('#tryit').isVisible(),true);
  assert.equal(await status(page),'MATCH');
  await page.click('#btn-swap');
  assert.equal(await status(page),'NOT CHECKED');
  assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
  await page.click('#btn-compare');
  assert.equal(await status(page),'MISMATCH');
- assert.match(await page.locator('#status').textContent(),/Every customer balance still matches/);
+ assert.match(await page.locator('#status').textContent(),/2 journal rows and 0 deposits need attention\. Every customer balance still matches/);
  const ui=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
  let out;try{out=execFileSync(process.execPath,['wallet-check.mjs',WR+'/evidence-routed-only',WR+'/routes.json','fixtures/wallet-swapped-same-tx.json'],{encoding:'utf8'});}catch(e){assert.equal(e.status,1);out=e.stdout;}
  assert.deepEqual(ui,JSON.parse(out),'browser and CLI results identical');
- assert.deepEqual(ui.findings.map(x=>[x.kind,x.expectedCustomer,x.observedCustomer]),[['wrong-customer','alice','bob'],['wrong-customer','bob','alice']]);
+ assert.equal(ui.findings[0].hash,ui.findings[1].hash,'both rows are in one transaction');
  await page.screenshot({path:SHOTS+'wallet-2-swap-same-transaction.png',fullPage:true});
  await page.click('#btn-restore');
  assert.equal(await status(page),'MATCH');
  assert.deepEqual(problems,[]);
+ await page.close();
+});
+
+test('wallet page: all 21 deposits; unrouted deposits reported; no network requests',async()=>{
+ const {page,problems,requests}=await openWallet({width:1280,height:900});
+ await page.screenshot({path:SHOTS+'wallet-1-desktop.png',fullPage:false});
+ await page.selectOption('#sample-select',{index:1});
+ assert.equal(await status(page),'MISMATCH');
+ assert.equal(await page.locator('#deposits tbody tr').count(),21);
+ assert.equal(await page.locator('#journal tbody tr').count(),18);
+ const f=await page.locator('#findings').textContent();
+ assert.match(f,/DEPOSIT HAS NO ROUTING ID/);
+ assert.equal((f.match(/NOT IN THE ROUTE MAP/g)||[]).length,2);
+ assert.match(f,/text "1002"/);
+ assert.match(await page.locator('#scope').textContent(),/5 RPC pages read in sequence/);
+ assert.deepEqual(problems,[]);
  assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/','/app.js','/styles.css','/wallet-app.js','/wallet.html']);
+ await page.close();
+});
+
+test('wallet page: text-memo run shows number 123 and text "123" as different routes',async()=>{
+ const {page}=await open({width:1280,height:900});
+ await page.goto(URL_+'wallet.html#text');
+ assert.equal(await page.locator('#tryit').isVisible(),false,'proof-run hint only on the proof run');
+ assert.match(await page.locator('main').textContent(),/MemoID or MemoText \(UTF-8\)/);
+ const d=await page.locator('#deposits').textContent();
+ assert.match(d,/number 123 · memo IDalice/);
+ assert.match(d,/text "123" · memo textbob/);
+ assert.match(d,/text "café-7" · memo textcarol/);
+ assert.match(await page.locator('#findings').textContent(),/UNSUPPORTED ROUTING ID[\s\S]*not UTF-8/);
+ await page.click('#btn-swap');await page.click('#btn-compare');
+ const r=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
+ const wrong=r.findings.filter(x=>x.kind==='wrong-customer');
+ assert.deepEqual(wrong.map(x=>[x.routingType,x.routingId]),[['id','123'],['text','123']]);
+ await page.screenshot({path:SHOTS+'wallet-4-text-memos.png',fullPage:true});
  await page.close();
 });
 
@@ -207,7 +228,6 @@ test('wallet page: importing your own files; an expired range is INCONCLUSIVE',a
  await page.setInputFiles('#file-input',['scans/expired-range/scan.json','scans/expired-range/envelopes.json']);
  await page.waitForFunction(()=>document.querySelector('#evidence-label').textContent==='IMPORTED SCAN');
  assert.equal(await status(page),'INCONCLUSIVE');
- assert.equal(await page.locator('#evidence-label').textContent(),'IMPORTED SCAN');
  assert.match(await page.locator('#status').textContent(),/older than the RPC's retained history/);
  await page.click('#btn-restore');
  await page.setInputFiles('#file-input',['fixtures/wallet-no-event-ids.json']);
@@ -221,20 +241,33 @@ test('wallet page: importing your own files; an expired range is INCONCLUSIVE',a
 
 test('wallet page: keyboard only and 390px mobile',async()=>{
  const {page}=await openWallet({width:1280,height:900});
- await tabTo(page,'sample-select');await page.keyboard.press('ArrowDown');
  assert.equal(await status(page),'MATCH');
  await tabTo(page,'btn-swap');await page.keyboard.press('Enter');
  await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compare');
  await page.keyboard.press('Enter');
  assert.equal(await status(page),'MISMATCH');
+ await tabTo(page,'btn-restore');await page.keyboard.press('Enter');
+ assert.equal(await status(page),'MATCH');
  await page.close();
  const m=await openWallet({width:390,height:844},{isMobile:true,hasTouch:true,deviceScaleFactor:2});
- assert.equal(await status(m.page),'MISMATCH');
+ assert.equal(await status(m.page),'MATCH');
  const overflow=await m.page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
  assert.ok(overflow<=0,'horizontal overflow '+overflow+'px');
  const small=await m.page.evaluate(()=>[...document.querySelectorAll('.actions button')].filter(b=>b.getBoundingClientRect().height<44).length);
  assert.equal(small,0);
- await m.page.screenshot({path:SHOTS+'wallet-3-mobile.png',fullPage:true});
+ await m.page.screenshot({path:SHOTS+'wallet-3-mobile.png',fullPage:false});
+ await m.page.tap('#btn-swap');await m.page.tap('#btn-compare');
+ assert.equal(await status(m.page),'MISMATCH');
  assert.deepEqual(m.problems,[]);
  await m.page.close();
+});
+
+test('screenshots: first screen and wallet page as opened, desktop 1280x900 and mobile 390x844',async()=>{
+ for(const [name,path] of [['first-screen',''],['wallet','wallet.html#proof']]){
+  const d=await browser.newPage({viewport:{width:1280,height:900}});
+  await d.goto(URL_+path);await d.screenshot({path:SHOTS+'final-'+name+'-desktop.png'});await d.close();
+  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  await m.goto(URL_+path);await m.screenshot({path:SHOTS+'final-'+name+'-mobile.png'});await m.close();
+ }
 });

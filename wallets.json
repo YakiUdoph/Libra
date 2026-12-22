@@ -1,8 +1,10 @@
 [
-  {"dir":"wallets/run1797957622971","evidence":"evidence","title":"Wallet run · 5 customers, 21 deposits, full range",
-   "note":"Throwaway testnet run on 22 Dec 2026, ledgers 6386797–6386824, read from RPC in 5 pages. Includes deliberate deposits with no routing ID, an unknown routing ID and a text memo."},
-  {"dir":"wallets/run1797957622971","evidence":"evidence-routed-only","title":"Wallet run · routed deposits only (18)",
-   "note":"The same run scanned over ledgers 6386797–6386821, which excludes the three deliberately unrouted deposits."},
-  {"dir":"wallets/fresh-run-pool","evidence":"evidence","title":"Fresh run pool · W addresses, 2 customers",
+  {"id":"proof","dir":"wallets/run1797957622971","evidence":"evidence-routed-only","title":"5-customer proof run · 18 routed deposits",
+   "note":"Throwaway testnet run on 22 Dec 2026: 5 synthetic customers, ledgers 6386797–6386821, read from RPC in 5 pages. M addresses, memo IDs and one transaction carrying four deposits."},
+  {"id":"proof-full","dir":"wallets/run1797957622971","evidence":"evidence","title":"5-customer proof run · all 21 deposits, 3 deliberately unrouted",
+   "note":"The same run over ledgers 6386797–6386824. It adds deliberate deposits with no routing ID, an unknown number (9999) and text \"1002\", which is not bob's number 1002."},
+  {"id":"text","dir":"wallets/text1797958655882","evidence":"evidence","title":"Text-memo run · number 123 vs text \"123\"",
+   "note":"Throwaway testnet run on 22 Dec 2026, ledgers 6387003–6387011. MemoID 123 is alice and MemoText \"123\" is bob. Also \"café-7\" (two deposits in one transaction), an unknown text, a non-UTF-8 text memo and a hash memo."},
+  {"id":"pool","dir":"wallets/fresh-run-pool","evidence":"evidence","title":"Fresh run pool · W addresses, 2 customers",
    "note":"The 22 Dec fresh run's receiving contract scanned in wallet mode, ledgers 6386507–6386509."}
 ]
