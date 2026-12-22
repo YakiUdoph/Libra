@@ -1,0 +1,29 @@
+{
+  "receiving": "GDOLVG2ZIHPCJASCVVVXWGB4WAB6FK4MULWK5R5BORV4HKWNMMY7M3NC",
+  "routes": [
+    {
+      "routingId": "1001",
+      "customer": "alice"
+    },
+    {
+      "routingId": "1002",
+      "customer": "bob"
+    },
+    {
+      "routingId": "1003",
+      "customer": "carol"
+    },
+    {
+      "routingId": "1004",
+      "customer": "dave"
+    },
+    {
+      "routingId": "1005",
+      "customer": "erin"
+    },
+    {
+      "routingId": "1006",
+      "customer": "erin"
+    }
+  ]
+}

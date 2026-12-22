@@ -4,9 +4,11 @@
 
 Libra checks a Stellar wallet's customer-credit journal against confirmed testnet deposits. Two deposits of 50 test XLM each arrive at one shared receiving contract with different routing IDs (muxed `W…` addresses). If a release swaps their customers, the pool total stays at 100 and both customer totals stay at 50, so a balance check passes. Libra decodes the transfer events, binds each one to its expected customer through a separately supplied trusted route map, and names the journal rows that are wrong, with the transaction, event ID, routing ID and exact amount for each.
 
-The browser view and the CLI use the same checker (`check.mjs`). Customer journals stay local. No wallet is needed to use the replay.
+The browser view and the CLI use the same checker (`check.mjs`). Customer journals stay local. No wallet is needed to use the replay. Every deposit is checked twice: as an RPC transfer event, and as the operation inside its signed envelope from Horizon (hash recomputed, sender signature verified). If the two disagree, the result is INCONCLUSIVE.
 
-> Scope: Stellar testnet, native test XLM, one receiving contract, two customers, one transfer per transaction, one page of RPC events. This is a testnet consistency check. It is not production reconciliation, custody or recovery.
+A second mode, **wallet check**, lets a wallet team check its own testnet deposits: any receiving address, any ledger range still held by RPC, any number of customers. See [Check your own testnet deposits](#check-your-own-testnet-deposits).
+
+> Scope: Stellar testnet and native test XLM only. The judge demo covers two customers and one receiving contract. Wallet mode covers one receiving address, any number of customers, and W, M or MemoID routing, as measured in [evidence/ROUTING.md](evidence/ROUTING.md). This is a testnet consistency check. It is not production reconciliation, custody or recovery.
 
 ## Judge quick start (about 2 minutes)
 
@@ -36,6 +38,34 @@ node trial.mjs run3 fixtures/invalid-not-json.json       # exit 2, INVALID EXPOR
 
 Exit codes: `0` MATCH, `1` MISMATCH, `2` INVALID EXPORT, INCONCLUSIVE or unreadable input. Without `--text`, the output is JSON with exact decimal strings for every amount and ID.
 
+## Check your own testnet deposits
+
+```sh
+# 1. Read every RPC page of incoming native XLM to your address, plus each signed envelope from Horizon (network, read-only)
+node scan.mjs --address G...or...C... --from FIRST_LEDGER --to LAST_LEDGER --out scans/mine
+# 2. Compare offline with your route map and journal export
+node wallet-check.mjs scans/mine routes.json journal.json --text
+```
+
+You can also open **wallet.html** (linked from the first screen) and import the four files. They are read in the tab and never uploaded.
+
+- **Route map:** `{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"}, ...]}`. Any number of customers; several routing IDs per customer are allowed. IDs are u64 decimal strings.
+- **Journal:** `[{"hash":"…","customer":"alice","units":"250000000"}]`. Add `"eventId":"0027431187320451073-0000000000"` when one transaction carries several deposits; without it, those rows are reported as ambiguous and never guessed.
+- **Supported routing** (measured on testnet on 22 Dec 2026): W addresses, M addresses (contract transfer or classic payment) and a MemoID on a payment to a G account. Text memos are reported as unsupported. Deposits without a routing ID, or with one missing from the route map, are reported.
+- **Coverage:** RPC keeps about 7 days. If any part of the range is older than that, not yet closed, or missing a page, the result is INCONCLUSIVE.
+- **Limits:** up to 200,000 ledgers, 10,000 journal rows, 10,000 routes and 2 MB per file.
+
+The proof run (`experiments/wallet-run.mjs`, 22 Dec 2026) used 5 synthetic customers and made 21 deposits in 18 transactions at ledgers 6386797–6386824: equal amounts, one transaction with four deposits, and three deliberately unrouted deposits. The scan read 5 pages:
+
+```sh
+node wallet-check.mjs wallets/run1797957622971/evidence wallets/run1797957622971/routes.json wallets/run1797957622971/journal.json --text
+#  MISMATCH: 18/18 rows match; 3 deposits reported (no routing ID, unknown 9999, text memo)
+node wallet-check.mjs wallets/run1797957622971/evidence-routed-only wallets/run1797957622971/routes.json fixtures/wallet-swapped-same-tx.json --text
+#  MISMATCH: rows 15 and 16 (same transaction, different event IDs) credited to the wrong customer; every balance unchanged
+node wallet-check.mjs scans/expired-range wallets/run1797957622971/routes.json wallets/run1797957622971/journal.json
+#  INCONCLUSIVE: ledgers 6200000–6265827 are older than the RPC's retained history
+```
+
 ## What each status means
 
 | Status | Meaning | What to do |
@@ -63,10 +93,11 @@ npm run ci   # all suites below, then build
 
 | Command | What it checks | Last result (22 Dec 2026, Windows 11, Node 26.15.0) |
 |---|---|---|
-| `npm test` | Original 15 controlled cases × runs 1–3. Output is byte-identical to `results.txt`. | 45/45 pass |
+| `npm test` | Original 15 controlled cases × runs 1–3 (now also verifying signed envelopes). The 45 case lines are identical to `results.txt`. | 45/45 pass |
 | `npm run test:fresh` | The same 15 cases on the fresh 22 Dec run | 15/15 pass |
-| `npm run test:findings` | Row findings, route-map binding, large IDs, limits, reasons, CLI/engine parity, fixture checksums | 9/9 pass |
-| `npm run test:browser` | Edge (or `BROWSER=chrome`): desktop journey, keyboard-only journey, 390×844 mobile, CLI parity for 7 imports, `file://`, fresh run, no network requests | 6/6 pass in Edge and in Chrome |
+| `npm run test:findings` | Row findings, route-map binding, large IDs, limits, reasons, CLI/engine parity, checksums of all 37 evidence files, signed-envelope tampering | 10/10 pass |
+| `npm run test:wallet` | Real wallet scans (21 deposits, 5 pages; W pool; expired range), swaps, event-ID matching, unrouted deposits, missing pages, envelope disagreement, input validation, CLI parity | 11/11 pass |
+| `npm run test:browser` | Edge (or `BROWSER=chrome`): run3 desktop, keyboard and 390×844 mobile journeys, CLI parity for 7 imports, `file://`, fresh run, wallet page (recorded scan, same-transaction swap with CLI parity, file imports, expired range, keyboard, mobile), no network requests | 10/10 pass in Edge and in Chrome |
 
 Evidence logs and screenshots are in [evidence/](evidence/).
 
@@ -80,6 +111,12 @@ Evidence logs and screenshots are in [evidence/](evidence/).
 | `runs.json` | Which runs the browser shows and how each is labeled (replay or fresh) |
 | `run1/`, `run2/`, `run3/`, `run1797956179834/` | `input.json`, `routes.json`, `evidence.json` (RPC events) and `journal.json` (Python/Horizon reference journal) |
 | `fixtures/` | Labeled synthetic or deliberately edited journals, regenerated by `fixtures/make.mjs` |
+| `envelope.mjs` | Signed-envelope verification shared by both checkers |
+| `wallet.mjs`, `wallet-check.mjs`, `web/wallet.html` | Wallet check engine, its CLI and its browser page |
+| `scan.mjs` | Network: reads every RPC page for one receiving address and ledger range, plus Horizon envelopes |
+| `envelopes.mjs` | Network: saves or rechecks a recorded run's signed envelopes from Horizon |
+| `wallets/`, `scans/` | Wallet proof run (plan, routes, synthetic application journal, scans) and real probe/expired scans |
+| `experiments/` | Testnet experiments that submit transactions: routing probe and the 5-customer wallet run. Never bundled |
 | `live.mjs`, `read.mjs`, `journal.py`, `recover.mjs` | Network scripts: fresh testnet run, RPC evidence reader, independent Horizon journal, recovery of inputs by original hash |
 | `comparison_sql.py` | Plain SQLite baseline showing the same swap is caught when you already hold the right mapping |
 
@@ -89,6 +126,7 @@ These commands read public data only. They need the ledgers to still be retained
 
 ```sh
 node read.mjs run3                       # re-reads RPC and compares with evidence.json
+node envelopes.mjs run3                  # re-reads the signed envelopes from Horizon and compares
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt   # macOS/Linux: .venv/bin/python
 .venv/Scripts/python.exe journal.py run3 # rebuilds the journal from Horizon and compares
@@ -124,7 +162,7 @@ Runs 1 and 2 (17 + 83 test XLM each) are listed in [FOUNDATION.md](FOUNDATION.md
 
 ## Known limits
 
-Two customers only; one transfer per transaction; one page of events (no pagination); evidence and route map are trusted snapshots (offline replay cannot authenticate them); no real external business ledger has been tested; no independent wallet-team trial has been run yet. See [SCORECARD.md](SCORECARD.md) for the full gap list.
+Testnet and native XLM only. Routing beyond W, M and MemoID is not supported (see [evidence/ROUTING.md](evidence/ROUTING.md)). Only direct transfers, payments and account creation can be verified; other operation types make the result INCONCLUSIVE. A saved scan and route map are trusted snapshots: offline replay checks them for consistency but cannot authenticate them against the network. No real external business ledger has been tested, and no independent wallet team has run Libra yet. See [SCORECARD.md](SCORECARD.md) for the full gap list.
 
 ## Licenses
 

@@ -1,0 +1,13 @@
+{
+  "receiving": "CCB3M5KF7KORROGSMX3JXLF5OUBV47O5IMBKSJY5ZJBBWPXECR3AUE2H",
+  "routes": [
+    {
+      "routingId": "9007199254740992",
+      "customer": "A"
+    },
+    {
+      "routingId": "9007199254740993",
+      "customer": "B"
+    }
+  ]
+}

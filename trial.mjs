@@ -45,10 +45,10 @@ async function runTrial() {
   if (!/^run\d{1,15}$/.test(runDirectory ?? '') || !journalPath || rest.length) {
     throw new Error('Usage: node trial.mjs run3 path-to-staging-journal.json [--text]');
   }
-  const [input, routes, evidence] = await Promise.all(
-    ['input', 'routes', 'evidence'].map(async name => JSON.parse(await readText(join(runDirectory, name + '.json')))));
+  const [input, routes, evidence, envelopes] = await Promise.all(
+    ['input', 'routes', 'evidence', 'envelopes'].map(async name => JSON.parse(await readText(join(runDirectory, name + '.json')))));
   const parsed = parseJournalText(await readText(journalPath));
-  const result = parsed.ok ? check({ input, routes, evidence, journal: parsed.journal })
+  const result = parsed.ok ? check({ input, routes, evidence, envelopes, journal: parsed.journal })
     : { status: 'INVALID EXPORT', reason: parsed.reason };
   console.log(text ? textReport(result, runDirectory + ' recorded testnet evidence vs ' + journalPath) : serialize(result));
   return result.status === 'MATCH' ? 0 : result.status === 'MISMATCH' ? 1 : 2;

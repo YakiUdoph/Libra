@@ -1,0 +1,21 @@
+A SAC transfer to W (muxed contract), id 1001 {"hash":"3ee616528420d257fbe46f1c95801162ff7b35e0a56f8fc72e6c20f0ccf66b50","submit":"PENDING","status":"SUCCESS","ledger":6386682}
+B SAC transfer to M (muxed account), id 1002 {"hash":"4f0ce0008d08a95bd7fd6a8eca2f6e81862ca20b8f58b5950bc2a9a72f511409","submit":"PENDING","status":"SUCCESS","ledger":6386683}
+C Classic payment to M, id 1003 {"error":"transaction contains unsupported operation type: OperationTypePayment"}
+D Classic payment to G with MemoID 1004 {"error":"Transaction contains a memo. Soroban transactions do not support memos."}
+E Classic payment to G with MemoText "1005" {"error":"Transaction contains a memo. Soroban transactions do not support memos."}
+F SAC transfer to G with MemoID 1006 {"error":"Soroban transactions cannot have a memo"}
+G Classic payment to G, no memo {"error":"transaction contains unsupported operation type: OperationTypePayment"}
+H One classic tx, two payments to M ids 1008 and 1009 {"error":"Transaction contains more than one operation"}
+I SAC transfer to plain C pool, no id {"hash":"6c32d263047f786209a5974e4ec2060ae09f19fef9425768d6e486e51b986ae2","submit":"PENDING","status":"SUCCESS","ledger":6386685}
+J SAC transfer to W, id 18446744073709551615 (u64 max) {"hash":"c9ce756ecbbea72e21248faf0940dedb7e4e3590d605bc5a1a7ab5302a72d8f1","submit":"PENDING","status":"SUCCESS","ledger":6386686}
+file:///C:/Users/PC/Desktop/Libra/Libra/experiments/routing-probe.mjs:74
+ topics:e.topic.map(t=>norm(S.scValToNative(t))),valueType:e.value.switch().name,value:norm(S.scValToNative(e.value)),
+                                                                         ^
+
+TypeError: e.value.switch is not a function
+    at file:///C:/Users/PC/Desktop/Libra/Libra/experiments/routing-probe.mjs:74:74
+    at Array.map (<anonymous>)
+    at file:///C:/Users/PC/Desktop/Libra/Libra/experiments/routing-probe.mjs:73:28
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+Node.js v26.15.0

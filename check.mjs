@@ -3,6 +3,7 @@
 // pool contract, two customers A and B, one relevant transfer event per transaction, one page of RPC events.
 // Amounts and routing IDs stay exact: BigInt internally, decimal strings when serialized.
 import {Asset,Networks,xdr,scValToNative,encodeMuxedContractAddress} from '@stellar/stellar-sdk/base';
+import {parseEnvelope,depositFromOperation,decodeEventId,Unverified} from './envelope.mjs';
 
 export const network=Networks.TESTNET;
 export const token=Asset.native().contractId(network);
@@ -17,7 +18,7 @@ const short=h=>String(h).slice(0,12);
 
 // Builds the trusted expectation for each confirmed deposit from ledger evidence plus the separately
 // supplied route map. Never reads the journal under test.
-function expectations({input:m,evidence:e,routes}){
+function expectations({input:m,evidence:e,routes,envelopes}){
  need(m&&e&&Array.isArray(routes)&&Array.isArray(e?.receipts)&&Array.isArray(e?.events)&&Array.isArray(m?.hashes),
   'The run is missing its manifest, route map or evidence.');
  need(e.network===network,'The evidence comes from a network other than Stellar testnet.');
@@ -67,7 +68,29 @@ function expectations({input:m,evidence:e,routes}){
   });
  }
  need(expected.size===2,'Expected two transfer events in the evidence window; found '+expected.size+'. History may be incomplete.');
+ verifyEnvelopes(m,envelopes,expected);
  return expected;
+}
+
+// Independent second source: signed envelopes from Horizon. Each hash is recomputed and must carry the
+// sender's signature; each deposit operation must agree with its RPC event on destination, routing ID and amount.
+function verifyEnvelopes(m,env,expected){
+ need(Array.isArray(env?.transactions)&&env.transactions.length===3,'The signed envelopes for this run are missing.');
+ need(env.transactions.every((t,i)=>t?.hash===m.hashes[i]),'The signed envelopes do not list the run\'s transactions in order.');
+ try{
+  const parsed=env.transactions.map(t=>parseEnvelope(t.envelopeXdr,t.hash));
+  need(parsed.every(p=>p.source===m.sender),'A signed envelope has a source account other than the run sender.');
+  need(parsed.every(p=>p.inner.operations.length===1),'A signed envelope has more than one operation.');
+  for(const x of expected.values()){
+   const at=decodeEventId(x.eventId);
+   need(at&&at.ledger===x.ledger,'Event '+x.eventId+' does not encode its own ledger.');
+   const d=depositFromOperation(parsed[m.hashes.indexOf(x.hash)],at.opIndex,token);
+   need(d.kind==='contract transfer'&&d.from===m.sender,'The signed envelope for event '+x.eventId+' is not a transfer from the sender.');
+   need(d.to===m.pool&&d.destination===x.w,'The signed envelope for event '+x.eventId+' pays a different destination than the event.');
+   need(d.routingId===BigInt(x.routingId),'The signed envelope for event '+x.eventId+' carries routing ID '+d.routingId+', but the event reports '+x.routingId+'.');
+   need(d.amount===x.units,'The signed envelope for event '+x.eventId+' pays '+d.amount+' stroops, but the event reports '+x.units+'.');
+  }
+ }catch(err){if(err instanceof Unverified)need(false,err.message);throw err;}
 }
 
 function validateJournal(journal){

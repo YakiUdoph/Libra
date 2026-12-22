@@ -1,0 +1,20 @@
+A SAC transfer to W (muxed contract), id 1001 {"hash":"744cf22cd0969ce8183a4439cea28f9cda6ac54822d049826d869518e99a3eab","submit":"PENDING","status":"SUCCESS","ledger":6386692}
+B SAC transfer to M (muxed account), id 1002 {"hash":"a9867d4bdbeab6852b70e3e079f29dea9efb9bf02c4ca6048a70ca8778f8d0ce","submit":"PENDING","status":"SUCCESS","ledger":6386693}
+C Classic payment to M, id 1003 {"hash":"1113b55699d3146870d76f56e99abd9663d1487d7483c939a7131fc9222ca80d","submit":"PENDING","status":"SUCCESS","ledger":6386694}
+D Classic payment to G with MemoID 1004 {"hash":"2253729869576c7437cc1b43639ae5ef2d49bedd91edbe69ed4885525a76b51a","submit":"PENDING","status":"SUCCESS","ledger":6386695}
+E Classic payment to G with MemoText "1005" {"hash":"25a6aca2c2ff943aa25a7499eebc474dd0d6a1683a34114051118f6c59db750b","submit":"PENDING","status":"SUCCESS","ledger":6386696}
+F SAC transfer to G with MemoID 1006 {"error":"Soroban transactions cannot have a memo"}
+G Classic payment to G, no memo {"hash":"c5d90793c05d1e7c0a2cc0046aca68aa473a01c0667c4fc7e73fa1073b8efaab","submit":"PENDING","status":"SUCCESS","ledger":6386697}
+H One classic tx, two payments to M ids 1008 and 1009 {"hash":"ec3021d11c4c67cf80997d0cd22ee8ed642887521b63da93d821f8b615f5927f","submit":"PENDING","status":"SUCCESS","ledger":6386698}
+I SAC transfer to plain C pool, no id {"hash":"e25a3bd90eb7ceec1426a4a652512bc0fa447736b5c604151c3480a5a2ae608c","submit":"PENDING","status":"SUCCESS","ledger":6386699}
+J SAC transfer to W, id 18446744073709551615 (u64 max) {"hash":"a59d88cc8f26e135bf31034c442d7d7aa6e4d56e7d1feea84f12d8dce94955b8","submit":"PENDING","status":"SUCCESS","ledger":6386700}
+A to_muxed_id reported [{"id":"0027430633269743616-0000000000","to":"CDFBQDV7OB6CNEYSF7TECRGKLPNWIKDRGKGYE6ARFRZKWR4GIC7B6JP6","toMuxedId":"1001","amount":"10000000"}]
+B to_muxed_id reported [{"id":"0027430637564731392-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1002","amount":"20000000"}]
+C to_muxed_id reported [{"id":"0027430641859608576-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1003","amount":"30000000"}]
+D to_muxed_id reported [{"id":"0027430646154543104-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1004","amount":"40000000"}]
+E to_muxed_id reported [{"id":"0027430650449510400-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1005","amount":"50000000"}]
+F not settled []
+G no to_muxed_id [{"id":"0027430654744477696-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":null,"amount":"70000000"}]
+H to_muxed_id reported [{"id":"0027430659039440896-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1008","amount":"80000000"},{"id":"0027430659039440897-0000000000","to":"GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV","toMuxedId":"1009","amount":"80000000"}]
+I no to_muxed_id [{"id":"0027430663334440960-0000000000","to":"CDFBQDV7OB6CNEYSF7TECRGKLPNWIKDRGKGYE6ARFRZKWR4GIC7B6JP6","toMuxedId":null,"amount":"90000000"}]
+J to_muxed_id reported [{"id":"0027430667629432832-0000000000","to":"CDFBQDV7OB6CNEYSF7TECRGKLPNWIKDRGKGYE6ARFRZKWR4GIC7B6JP6","toMuxedId":"18446744073709551615","amount":"10000000"}]

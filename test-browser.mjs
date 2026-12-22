@@ -155,3 +155,86 @@ test('fresh testnet run is labeled separately and finds the same swap',async()=>
  assert.ok(f.every(x=>x.hash!=='a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900'));
  await page.close();
 });
+
+const WR='wallets/run1797957622971';
+async function openWallet(viewport,extra){
+ const o=await open(viewport,extra);
+ await o.page.goto(URL_+'wallet.html');
+ return o;
+}
+test('first screen links to wallet mode without displacing the run3 demo',async()=>{
+ const {page}=await open({width:1280,height:900});
+ assert.equal(await status(page),'MATCH');
+ assert.match(await page.locator('#evidence-note').textContent(),/ledgers 6335710–6335712/);
+ await page.click('a[href="wallet.html"]');
+ await page.waitForURL(/wallet\.html$/);
+ assert.equal(await page.locator('#evidence-label').textContent(),'RECORDED TESTNET SCAN');
+ await page.close();
+});
+
+test('wallet page: 21 recorded deposits, unrouted deposits reported, swap inside one transaction found by event ID',async()=>{
+ const {page,problems,requests}=await openWallet({width:1280,height:900});
+ assert.equal(await status(page),'MISMATCH');
+ assert.equal(await page.locator('#deposits tbody tr').count(),21);
+ assert.equal(await page.locator('#journal tbody tr').count(),18);
+ const f=await page.locator('#findings').textContent();
+ for(const s of ['DEPOSIT HAS NO ROUTING ID','NOT IN THE ROUTE MAP','UNSUPPORTED ROUTING ID'])assert.ok(f.includes(s),s);
+ assert.match(await page.locator('#scope').textContent(),/5 RPC pages read in sequence/);
+ await page.screenshot({path:SHOTS+'wallet-1-full-range.png',fullPage:true});
+
+ await page.selectOption('#sample-select',{index:1});
+ assert.equal(await status(page),'MATCH');
+ await page.click('#btn-swap');
+ assert.equal(await status(page),'NOT CHECKED');
+ assert.equal(await page.locator('#journal-label').textContent(),'LOCAL EDITED COPY');
+ await page.click('#btn-compare');
+ assert.equal(await status(page),'MISMATCH');
+ assert.match(await page.locator('#status').textContent(),/Every customer balance still matches/);
+ const ui=JSON.parse((await page.evaluate(()=>window.__libraWallet)).result);
+ let out;try{out=execFileSync(process.execPath,['wallet-check.mjs',WR+'/evidence-routed-only',WR+'/routes.json','fixtures/wallet-swapped-same-tx.json'],{encoding:'utf8'});}catch(e){assert.equal(e.status,1);out=e.stdout;}
+ assert.deepEqual(ui,JSON.parse(out),'browser and CLI results identical');
+ assert.deepEqual(ui.findings.map(x=>[x.kind,x.expectedCustomer,x.observedCustomer]),[['wrong-customer','alice','bob'],['wrong-customer','bob','alice']]);
+ await page.screenshot({path:SHOTS+'wallet-2-swap-same-transaction.png',fullPage:true});
+ await page.click('#btn-restore');
+ assert.equal(await status(page),'MATCH');
+ assert.deepEqual(problems,[]);
+ assert.deepEqual([...new Set(requests.map(u=>new URL(u).pathname))].sort(),['/','/app.js','/styles.css','/wallet-app.js','/wallet.html']);
+ await page.close();
+});
+
+test('wallet page: importing your own files; an expired range is INCONCLUSIVE',async()=>{
+ const {page}=await openWallet({width:1280,height:900});
+ await page.setInputFiles('#file-input',['scans/expired-range/scan.json','scans/expired-range/envelopes.json']);
+ await page.waitForFunction(()=>document.querySelector('#evidence-label').textContent==='IMPORTED SCAN');
+ assert.equal(await status(page),'INCONCLUSIVE');
+ assert.equal(await page.locator('#evidence-label').textContent(),'IMPORTED SCAN');
+ assert.match(await page.locator('#status').textContent(),/older than the RPC's retained history/);
+ await page.click('#btn-restore');
+ await page.setInputFiles('#file-input',['fixtures/wallet-no-event-ids.json']);
+ await page.waitForFunction(()=>document.querySelector('#journal-label').textContent==='IMPORTED LOCAL FILE');
+ assert.equal((await page.locator('#findings').textContent()).match(/POSTING NEEDS AN EVENT ID/g).length,4);
+ await page.setInputFiles('#file-input',['fixtures/invalid-not-json.json']);
+ await page.waitForFunction(()=>document.querySelector('#status .word').textContent==='INVALID EXPORT');
+ assert.match(await page.locator('#status').textContent(),/not valid JSON/);
+ await page.close();
+});
+
+test('wallet page: keyboard only and 390px mobile',async()=>{
+ const {page}=await openWallet({width:1280,height:900});
+ await tabTo(page,'sample-select');await page.keyboard.press('ArrowDown');
+ assert.equal(await status(page),'MATCH');
+ await tabTo(page,'btn-swap');await page.keyboard.press('Enter');
+ await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
+ await page.keyboard.press('Enter');
+ assert.equal(await status(page),'MISMATCH');
+ await page.close();
+ const m=await openWallet({width:390,height:844},{isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ assert.equal(await status(m.page),'MISMATCH');
+ const overflow=await m.page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+ assert.ok(overflow<=0,'horizontal overflow '+overflow+'px');
+ const small=await m.page.evaluate(()=>[...document.querySelectorAll('.actions button')].filter(b=>b.getBoundingClientRect().height<44).length);
+ assert.equal(small,0);
+ await m.page.screenshot({path:SHOTS+'wallet-3-mobile.png',fullPage:true});
+ assert.deepEqual(m.problems,[]);
+ await m.page.close();
+});

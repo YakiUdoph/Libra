@@ -1,47 +1,12 @@
 // Libra browser view. Runs the shared check.mjs locally against embedded evidence. No network requests.
 import {check,serialize,parseJournalText,formatXlm,LIMITS} from '../check.mjs';
 import RUNS from './generated/runs.js';
+import {$,h,clone,announce,xlm,signed,stroops,ident,kv,download} from './ui.js';
 
 const t0=performance.now();
-const $=id=>document.getElementById(id);
-const EXPLORER='https://stellar.expert/explorer/testnet/tx/';
-
-function h(tag,attrs={},...kids){
-  const el=document.createElement(tag);
-  for(const [k,v] of Object.entries(attrs)){
-    if(v==null||v===false)continue;
-    if(k==='class')el.className=v;
-    else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);
-    else el.setAttribute(k,v===true?'':v);
-  }
-  for(const kid of kids.flat(Infinity))if(kid!=null&&kid!==false)el.append(kid instanceof Node?kid:String(kid));
-  return el;
-}
 
 const state={run:0,source:'reference',journal:null,importName:null,edited:new Set(),result:null,stale:false,timed:null};
 const run=()=>RUNS[state.run];
-const clone=x=>JSON.parse(JSON.stringify(x));
-const announce=msg=>{const a=$('announce');a.textContent='';setTimeout(()=>{a.textContent=msg;},30);};
-const xlm=u=>formatXlm(u)+' XLM';
-const signed=u=>(BigInt(u)>0n?'+':'')+formatXlm(u)+' XLM';
-const stroops=u=>String(u)+' stroops';
-
-// ---------- identifiers with copy and explorer actions ----------
-async function copyText(text,label){
-  try{await navigator.clipboard.writeText(text);}
-  catch{
-    const ta=h('textarea',{class:'sr-only','aria-hidden':'true'},text);document.body.append(ta);ta.select();
-    try{document.execCommand('copy');}finally{ta.remove();}
-  }
-  announce('Copied '+label);
-}
-function ident(value,label,{tx=false}={}){
-  return h('span',{class:'idline'},
-    h('span',{class:'id'},value),
-    h('button',{type:'button',class:'small','aria-label':'Copy '+label,onclick:()=>copyText(value,label)},'Copy'),
-    tx?h('a',{href:EXPLORER+value,target:'_blank',rel:'noopener noreferrer','aria-label':'Open '+label+' on stellar.expert testnet explorer (new tab)'},'Explorer ↗'):null);
-}
-const kv=pairs=>h('dl',{class:'kv'},pairs.filter(Boolean).map(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
 
 // ---------- sources ----------
 function renderSources(){
@@ -220,9 +185,7 @@ function importFile(file){
   },()=>fail('The file could not be read.'));
 }
 function exportCopy(){
-  const blob=new Blob([JSON.stringify(state.journal,null,2)+'\n'],{type:'application/json'});
-  const a=h('a',{href:URL.createObjectURL(blob),download:run().meta.dir+'-working-copy.json'});
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  download(run().meta.dir+'-working-copy.json',state.journal);
   announce('Working copy exported. Check it with node trial.mjs '+run().meta.dir+' '+run().meta.dir+'-working-copy.json --text');
 }
 

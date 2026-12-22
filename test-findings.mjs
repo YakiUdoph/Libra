@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {check,serialize,parseJournalText,formatXlm,LIMITS} from './check.mjs';
 
 const load=(dir,k)=>JSON.parse(readFileSync(dir+'/'+k+'.json','utf8'));
-const run=dir=>Object.fromEntries(['input','evidence','routes','journal'].map(k=>[k,load(dir,k)]));
+const run=dir=>Object.fromEntries(['input','evidence','routes','journal','envelopes'].map(k=>[k,load(dir,k)]));
 const fixture=name=>JSON.parse(readFileSync('fixtures/'+name+'.json','utf8'));
 const run3=run('run3');
 const withJournal=journal=>check({...structuredClone(run3),journal});
@@ -114,4 +114,23 @@ test('CLI and engine produce identical findings and documented exit codes',()=>{
   assert.equal(r.code,code,name);
   if(name!=='invalid-not-json')assert.equal(r.out.trim(),serialize(withJournal(fixture(name))),name);
  }
+});
+
+test('signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events',async()=>{
+ const {xdr,nativeToScVal,scValToNative,encodeMuxedContractAddress}=await import('@stellar/stellar-sdk/base');
+ const reencode=(ev,f)=>{const v=scValToNative(xdr.ScVal.fromXDR(ev.value,'base64'));f(v);
+  ev.value=nativeToScVal(v,{type:{amount:['symbol','i128'],to_muxed_id:['symbol','u64']}}).toXDR('base64');};
+ const cases={
+  'envelopes missing':[x=>delete x.envelopes,/signed envelopes for this run are missing/],
+  'envelopes out of order':[x=>x.envelopes.transactions.reverse(),/in order/],
+  'envelope bytes swapped':[x=>{const t=x.envelopes.transactions;[t[1].envelopeXdr,t[2].envelopeXdr]=[t[2].envelopeXdr,t[1].envelopeXdr];},/does not hash to/],
+  'event amount and plan disagree with envelope':[x=>{reencode(x.evidence.events[0],v=>v.amount+=1n);x.routes[0].units='500000001';},/pays 500000000 stroops, but the event reports 500000001/],
+  'event routing ID and route map disagree with envelope':[x=>{reencode(x.evidence.events[0],v=>v.to_muxed_id=42n);x.routes[0].id='42';x.routes[0].w=encodeMuxedContractAddress(x.input.pool,'42');},/different destination|routing ID/]
+ };
+ for(const [name,[mut,re]] of Object.entries(cases)){
+  const x=structuredClone(run3);mut(x);const r=check(x);
+  assert.equal(r.status,'INCONCLUSIVE',name);assert.match(r.reason,re,name);
+ }
+ // The intact evidence still verifies for every recorded run.
+ for(const d of ['run1','run2','run3','run1797956179834'])assert.equal(check(run(d)).status,'MATCH',d);
 });

@@ -2,18 +2,22 @@
 > libra@0.1.0 test:browser
 > node --test --test-concurrency=1 test-browser.mjs
 
-# time from open to both wrong rows (automated): 999 ms
-✔ desktop: open run3, compare, swap, find both rows, restore (4407.6723ms)
-✔ keyboard only: swap, compare, edit one row, restore (1535.8574ms)
-✔ mobile 390x844: readable, no horizontal overflow, findings visible (2795.5775ms)
-✔ imported local journals use the same checker as the CLI (17073.542ms)
-✔ opens directly from disk with no server (878.7464ms)
-✔ fresh testnet run is labeled separately and finds the same swap (996.2684ms)
-ℹ tests 6
+# time from open to both wrong rows (automated): 899 ms
+✔ desktop: open run3, compare, swap, find both rows, restore (4690.0527ms)
+✔ keyboard only: swap, compare, edit one row, restore (1674.1825ms)
+✔ mobile 390x844: readable, no horizontal overflow, findings visible (2250.3938ms)
+✔ imported local journals use the same checker as the CLI (14062.506ms)
+✔ opens directly from disk with no server (838.913ms)
+✔ fresh testnet run is labeled separately and finds the same swap (1333.306ms)
+✔ first screen links to wallet mode without displacing the run3 demo (1679.2653ms)
+✔ wallet page: 21 recorded deposits, unrouted deposits reported, swap inside one transaction found by event ID (5364.2736ms)
+✔ wallet page: importing your own files; an expired range is INCONCLUSIVE (2605.7985ms)
+✔ wallet page: keyboard only and 390px mobile (4849.0778ms)
+ℹ tests 10
 ℹ suites 0
-ℹ pass 6
+ℹ pass 10
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 28674.7918
+ℹ duration_ms 40600.908

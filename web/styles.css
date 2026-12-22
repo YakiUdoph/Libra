@@ -74,6 +74,16 @@ a{color:#0b4f8a}
 .edit label{font-size:14px;font-weight:600}
 .edit input{width:16ch;font-family:var(--mono)}
 .foot{padding:4px 16px 32px}
+.crumb{margin:10px 0 0;font-weight:600}
+.top a{color:#cfe2ff}
+.scroll{overflow-x:auto;max-width:100%}
+.grid{border-collapse:collapse;width:100%;font-size:14px}
+.grid th,.grid td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.grid th{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.grid td .id{font-size:12.5px}
+.grid select{min-height:36px;padding:4px 8px}
+.steps li{margin:6px 0}
+.steps code{overflow-wrap:anywhere}
 .warn{color:var(--warn);background:var(--warn-bg)}
 @media (max-width:760px){
   .source-grid{grid-template-columns:minmax(0,1fr)}

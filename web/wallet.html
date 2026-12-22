@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Libra · check your own testnet deposits</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#result">Skip to result</a>
+<header class="top">
+  <div class="wrap">
+    <p class="crumb"><a href="index.html">← Run 3 judge demo</a></p>
+    <h1>Libra wallet check <span class="sub">Check your own testnet deposits against your journal</span></h1>
+    <p class="lede">Inputs: your receiving address and ledger range (scanned with <code>scan.mjs</code>), a route map with any number of customers, and your journal export.
+      Every RPC page is read and every deposit is checked against its signed envelope from Horizon. Your files are read in this tab and never uploaded.</p>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <noscript><p class="panel warn">Libra needs JavaScript to run the local comparison. Nothing is sent over the network.</p></noscript>
+
+  <section class="panel sources" aria-labelledby="sources-h">
+    <h2 id="sources-h">Sources</h2>
+    <div class="source-grid">
+      <div>
+        <label for="sample-select" class="field-label">Deposit evidence (read-only)</label>
+        <select id="sample-select"></select>
+        <p id="evidence-label" class="tag"></p>
+        <p id="evidence-note" class="note"></p>
+      </div>
+      <div>
+        <span class="field-label">Route map and journal under test</span>
+        <p id="journal-label" class="tag"></p>
+        <p id="journal-note" class="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel actions" aria-labelledby="actions-h">
+    <h2 id="actions-h">Actions</h2>
+    <div class="buttons">
+      <button type="button" id="btn-compare" class="primary">Compare</button>
+      <button type="button" id="btn-swap">Swap two equal deposits in one transaction</button>
+      <button type="button" id="btn-restore">Restore original journal</button>
+      <button type="button" id="btn-import">Import your files…</button>
+      <button type="button" id="btn-export">Export working journal</button>
+      <input type="file" id="file-input" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="note">Import any of <code>scan.json</code>, <code>envelopes.json</code>, <code>routes.json</code> and your journal together. Each file is recognized by its contents. Missing files keep the current ones.</p>
+  </section>
+
+  <section class="panel result" id="result" tabindex="-1" aria-labelledby="result-h">
+    <h2 id="result-h">Result</h2>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <dl id="summary" class="summary"></dl>
+    <dl id="scope" class="facts"></dl>
+  </section>
+
+  <section class="panel" aria-labelledby="findings-h">
+    <h2 id="findings-h">Findings</h2>
+    <div id="findings" class="cards"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="balances-h">
+    <h2 id="balances-h">Customer balances</h2>
+    <div class="scroll" role="region" aria-labelledby="balances-h" tabindex="0"><table id="balances" class="grid"></table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="deposits-h">
+    <h2 id="deposits-h">Deposits in the scanned range</h2>
+    <p class="note">Each row is one RPC transfer event, matched to its operation in the signed envelope by event ID.</p>
+    <div class="scroll" role="region" aria-labelledby="deposits-h" tabindex="0"><table id="deposits" class="grid"></table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="journal-h">
+    <h2 id="journal-h">Journal working copy</h2>
+    <div class="scroll" role="region" aria-labelledby="journal-h" tabindex="0"><table id="journal" class="grid"></table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="format-h">
+    <h2 id="format-h">How to check your own deposits</h2>
+    <ol class="steps">
+      <li>Scan your receiving address (G account or C contract) over a ledger range still held by RPC (about the last 7 days):
+        <code>node scan.mjs --address G... --from 6386797 --to 6386824 --out scans/mine</code></li>
+      <li>Write a route map: <code>{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"}]}</code>. Any number of customers, and several routing IDs per customer.</li>
+      <li>Export your journal as a JSON array of <code>{"hash","customer","units"}</code>, with <code>units</code> in stroops as a string. Add <code>"eventId"</code> when one transaction carries several deposits.</li>
+      <li>Import the four files here, or run <code>node wallet-check.mjs scans/mine routes.json journal.json --text</code>.</li>
+    </ol>
+    <p>Supported routing, measured on testnet on 22 Dec 2026: W addresses, M addresses (contract transfer or classic payment) and a MemoID on a payment to a G account.
+      A text memo is reported as unsupported. Deposits without a routing ID are reported. Native test XLM only. Files up to 2 MB, 10,000 rows and 10,000 routes.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p class="note">Libra is a testnet consistency check. It does not move funds, correct real books or prove account ownership.</p>
+  <div id="announce" class="sr-only" aria-live="polite"></div>
+</footer>
+<script src="wallet-app.js"></script>
+</body>
+</html>

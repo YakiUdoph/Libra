@@ -1,0 +1,8 @@
+[
+  {"dir":"wallets/run1797957622971","evidence":"evidence","title":"Wallet run · 5 customers, 21 deposits, full range",
+   "note":"Throwaway testnet run on 22 Dec 2026, ledgers 6386797–6386824, read from RPC in 5 pages. Includes deliberate deposits with no routing ID, an unknown routing ID and a text memo."},
+  {"dir":"wallets/run1797957622971","evidence":"evidence-routed-only","title":"Wallet run · routed deposits only (18)",
+   "note":"The same run scanned over ledgers 6386797–6386821, which excludes the three deliberately unrouted deposits."},
+  {"dir":"wallets/fresh-run-pool","evidence":"evidence","title":"Fresh run pool · W addresses, 2 customers",
+   "note":"The 22 Dec fresh run's receiving contract scanned in wallet mode, ledgers 6386507–6386509."}
+]

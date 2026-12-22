@@ -9,7 +9,7 @@ for(const dir of process.argv.length>2?process.argv.slice(2):['run1','run2','run
   const data=readFileSync(dir+'/'+k+'.json','utf8');assert.ok(data.length<64000);
   return JSON.parse(data);
  };
- const original=Object.fromEntries(['input','evidence','routes','journal'].map(k=>[k,get(k)]));
+ const original=Object.fromEntries(['input','evidence','routes','journal','envelopes'].map(k=>[k,get(k)]));
  const delta=BigInt(original.routes[1].units)-BigInt(original.routes[0].units);
  let n=0;
  function trial(name,mutate,status='INCONCLUSIVE',issue){

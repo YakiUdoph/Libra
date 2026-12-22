@@ -1,0 +1,18 @@
+{
+  "format": "libra-wallet-scan/1",
+  "network": "Test SDF Network ; September 2015",
+  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "receiving": "GAYYPRUPZNEDNQ4SKDTOYOQRBY4H67SP4GPUJIU332UA4HN7S3RXAFPV",
+  "fromLedger": 6200000,
+  "toLedger": 6386700,
+  "pageLimit": 100,
+  "scannedAt": "2026-12-22T16:39:53.243Z",
+  "rpc": {
+    "oldestLedger": 6265828,
+    "latestLedger": 6386787
+  },
+  "pages": [],
+  "complete": false,
+  "error": "startLedger must be within the ledger range: 6265828 - 6386787",
+  "events": []
+}
