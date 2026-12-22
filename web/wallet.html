@@ -5,72 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Libra · check every deposit against your customer credits</title>
+<title>Libra · check your own deposits</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="fonts/Inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Gabarito-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<a class="skip" href="#result">Skip to result</a>
-<header class="top">
-  <div class="wrap">
-    <p class="crumb"><a href="index.html">← Simple demo</a></p>
-    <p class="brand">Libra</p>
-    <h1>Check every deposit, not just the totals.</h1>
-    <p class="problem" id="problem">When deposits to one address are credited to the wrong customers, every balance can still add up. Libra checks each deposit against your customer credits.</p>
-    <p class="context" id="context"></p>
-  </div>
-</header>
+<body class="tool">
+<header class="bar"><p class="logo">Libra</p><a href="index.html" class="crumb">Back to the demo</a></header>
 
-<main class="wrap" id="main">
-  <noscript><p class="panel warn">Libra needs JavaScript to run the check in this tab. Nothing is sent over the network.</p></noscript>
+<main id="main">
+  <h1>Check your own deposits</h1>
+  <p class="lead" id="problem">Libra checks every deposit against the customer it was credited to, not just the totals. Everything runs in this tab. Nothing is uploaded.</p>
+  <noscript><p class="card">Libra needs JavaScript to run the check in this tab. Nothing is sent over the network.</p></noscript>
 
-  <section class="panel next" aria-labelledby="next-h">
-    <h2 id="next-h" class="sr-only">Next step</h2>
-    <p id="step" class="step"></p>
-    <div class="steps-bar">
-      <button type="button" id="btn-swap">Swap two credits</button>
-      <button type="button" id="btn-compare">Check</button>
-      <button type="button" id="btn-restore">Restore</button>
-    </div>
-    <p id="next-demo" class="next-demo" hidden><a class="button primary" href="#how-h">Check your own deposits ↓</a></p>
-  </section>
-
-  <section class="panel result" id="result" tabindex="-1" aria-labelledby="result-h">
-    <h2 id="result-h">Result</h2>
-    <div class="checks">
-      <div id="balance-check" class="check"></div>
-      <div id="status" class="check" role="status" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <h2 class="proof-h" id="proof-h">See the proof</h2>
-
-  <section class="panel" aria-labelledby="findings-h">
-    <h2 id="findings-h">What needs attention</h2>
-    <div id="findings" class="cards"></div>
-  </section>
-
-  <section class="panel" aria-labelledby="balances-h">
-    <h2 id="balances-h">Customer balances</h2>
-    <div class="scroll" role="region" aria-labelledby="balances-h" tabindex="0"><table id="balances" class="grid"></table></div>
-    <dl id="summary" class="summary"></dl>
-  </section>
-
-  <section class="panel" aria-labelledby="deposits-h">
-    <h2 id="deposits-h">Every deposit in the range</h2>
-    <p class="note">One row per transfer on the ledger, matched to its signed transaction by event ID. Copy buttons copy the full ID.</p>
-    <div class="scroll" role="region" aria-labelledby="deposits-h" tabindex="0"><table id="deposits" class="grid deposits"></table></div>
-  </section>
-
-  <section class="panel" aria-labelledby="journal-h">
-    <h2 id="journal-h">Customer credits being checked</h2>
-    <p class="note">You can change a credited customer here, then press Check.</p>
-    <div class="scroll" role="region" aria-labelledby="journal-h" tabindex="0"><table id="journal" class="grid"></table></div>
-  </section>
-
-  <section class="panel sources" aria-labelledby="sources-h">
-    <h2 id="sources-h">Where the data comes from</h2>
+  <section class="card" aria-labelledby="sources-h">
+    <h2 id="sources-h">What to check</h2>
     <div class="source-grid">
       <div>
         <label for="sample-select" class="field-label">Deposits (read-only)</label>
@@ -79,22 +28,64 @@
         <p id="evidence-note" class="note"></p>
       </div>
       <div>
-        <span class="field-label">Route map and customer credits</span>
+        <span class="field-label">Customer credits being checked</span>
         <p id="journal-label" class="label"></p>
         <p id="journal-note" class="note"></p>
       </div>
     </div>
-    <h3 class="sub-h">How the deposits were read</h3>
-    <dl id="scope" class="facts"></dl>
     <div class="buttons more">
       <button type="button" id="btn-import">Import your files…</button>
       <button type="button" id="btn-export">Export these credits</button>
       <input type="file" id="file-input" accept=".json,application/json" multiple hidden>
     </div>
-    <p class="note">Import any of <code>scan.json</code>, <code>envelopes.json</code>, <code>routes.json</code> and your credits file together. Each file is recognized by its contents. Files you leave out keep the current ones. Everything is read in this tab and never uploaded.</p>
+    <p class="note" id="import-note"></p>
   </section>
 
-  <section class="panel" aria-labelledby="how-h">
+  <section class="card" aria-labelledby="next-h">
+    <h2 id="next-h" class="sr-only">Next step</h2>
+    <p id="step" class="step"></p>
+    <div class="steps-bar">
+      <button type="button" id="btn-swap">Swap two credits</button>
+      <button type="button" id="btn-compare">Check</button>
+      <button type="button" id="btn-restore">Restore</button>
+    </div>
+    <p id="next-demo" class="next-demo" hidden><a class="button primary" href="#how-h">How to check your own deposits ↓</a></p>
+  </section>
+
+  <div class="results" id="result" tabindex="-1" role="group" aria-label="Result">
+    <div id="balance-check" class="check"></div>
+    <div id="status" class="check" role="status" aria-live="polite"></div>
+  </div>
+
+  <section class="card" aria-labelledby="findings-h">
+    <h2 id="findings-h">What needs attention</h2>
+    <div id="findings" class="cards"></div>
+  </section>
+
+  <section class="card" aria-labelledby="journal-h">
+    <h2 id="journal-h">Customer credits being checked</h2>
+    <p class="note" id="journal-edit-note"></p>
+    <div class="scroll" role="region" aria-labelledby="journal-h" tabindex="0"><table id="journal" class="grid"></table></div>
+  </section>
+
+  <section class="card" aria-labelledby="deposits-h">
+    <h2 id="deposits-h">Every deposit</h2>
+    <p class="note" id="deposits-note"></p>
+    <div class="scroll" role="region" aria-labelledby="deposits-h" tabindex="0"><table id="deposits" class="grid deposits"></table></div>
+  </section>
+
+  <section class="card" aria-labelledby="balances-h">
+    <h2 id="balances-h">Customer balances</h2>
+    <div class="scroll" role="region" aria-labelledby="balances-h" tabindex="0"><table id="balances" class="grid"></table></div>
+    <dl id="summary" class="summary"></dl>
+  </section>
+
+  <section class="card" aria-labelledby="scope-h">
+    <h2 id="scope-h">How the deposits were read</h2>
+    <dl id="scope" class="facts"></dl>
+  </section>
+
+  <section class="card" aria-labelledby="how-h">
     <h2 id="how-h" tabindex="-1">How to check your own deposits</h2>
     <ol class="steps">
       <li>Scan your receiving address (G account or C contract) over a ledger range testnet RPC still holds (about the last 7 days):
@@ -105,13 +96,18 @@
     </ol>
     <p>Works with W addresses, M addresses, numeric memos and text memos (UTF-8), as measured on testnet on 22 Dec 2026.
       Hash memos, return memos and text memos that are not valid UTF-8 are reported as unsupported. Deposits with no routing ID are reported. Native test XLM only. Files up to 2 MB, 10,000 rows and 10,000 routes.</p>
+    <h3>A credits file for one of the demo's two-customer runs</h3>
+    <p>Choose the run above, then import a JSON array where each entry has <code>hash</code> (the 64-character transaction hash your application recorded),
+      <code>customer</code> (<code>"A"</code> or <code>"B"</code>) and <code>units</code> (whole stroops as a string; <code>"500000000"</code> is 50 XLM).
+      Files up to 64,000 bytes and 200 rows. From a terminal: <code>node trial.mjs run3 your-credits.json --text</code>.</p>
   </section>
 </main>
 
-<footer class="wrap foot">
-  <p class="note">Libra is a testnet consistency check. It does not move funds, correct real books or prove account ownership.</p>
-  <div id="announce" class="sr-only" aria-live="polite"></div>
+<footer class="foot">
+  <p id="context"></p>
+  <p>Libra is a testnet check. It does not move funds, correct real books or prove account ownership.</p>
 </footer>
+<div id="announce" class="sr-only" aria-live="polite"></div>
 <script src="wallet-app.js"></script>
 </body>
 </html>

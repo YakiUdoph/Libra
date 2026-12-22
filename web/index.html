@@ -5,112 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Libra · prove each deposit reached the right customer</title>
+<title>Libra · did everyone get their own money?</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="fonts/Inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Gabarito-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<a class="skip" href="#result">Skip to result</a>
-<header class="top">
-  <div class="wrap">
-    <p class="brand">Libra</p>
-    <h1>Give every customer their own Stellar deposit address, and prove each deposit reached the right person.</h1>
-    <p class="problem" id="problem">Balances can add up while two customers' deposits are swapped. Libra checks every deposit against the customer it was credited to.</p>
-    <p class="context" id="context"></p>
-  </div>
-</header>
-
-<main class="wrap" id="main">
-  <noscript><p class="panel warn">Libra needs JavaScript to run the check in this tab.</p></noscript>
-
-  <section class="panel next" aria-labelledby="next-h">
-    <h2 id="next-h" class="sr-only">Next step</h2>
-    <p id="step" class="step"></p>
-    <div class="steps-bar">
-      <button type="button" id="btn-send">Send two real test deposits</button>
-      <button type="button" id="btn-recorded" hidden>Use the recorded testnet run (19 Dec 2026)</button>
-      <button type="button" id="btn-swap">Swap customers</button>
-      <button type="button" id="btn-compare">Check</button>
-      <button type="button" id="btn-restore">Restore</button>
-    </div>
-    <ol id="live-progress" class="progress" aria-label="Live run progress" hidden></ol>
-  </section>
-
-  <section class="panel result" id="result" tabindex="-1" aria-labelledby="result-h">
-    <h2 id="result-h">Result</h2>
-    <div class="checks">
-      <div id="balance-check" class="check"></div>
-      <div id="status" class="check" role="status" aria-live="polite"></div>
-    </div>
-    <figure class="flow">
-      <figcaption id="flow-cap" class="note"></figcaption>
-      <div id="flow"></div>
-    </figure>
-  </section>
-
-  <section class="panel" aria-labelledby="addr-h">
-    <h2 id="addr-h">Each customer's own deposit address, on one contract</h2>
-    <p id="addr-note" class="note"></p>
-    <dl id="addr-list" class="addr-list"></dl>
-  </section>
-
-  <h2 class="proof-h" id="proof-h">See the proof</h2>
-
-  <section class="panel" aria-labelledby="postings-h">
-    <h2 id="postings-h">Each credit, row by row</h2>
-    <p class="note">Rows that need attention come first. You can change a credited customer or amount here, then press Check.</p>
-    <div id="postings" class="cards"></div>
-    <h3 class="sub-h">Balances</h3>
-    <dl id="summary" class="summary"></dl>
-  </section>
-
-  <section class="panel" aria-labelledby="evidence-h">
-    <h2 id="evidence-h">The deposits on the ledger</h2>
-    <p class="note">Read from the saved testnet events and their signed transactions, so this works even if the explorer is down. Explorer links are only for lookup.</p>
-    <div id="receipts" class="cards"></div>
-    <dl id="run-facts" class="facts"></dl>
-  </section>
-
-  <section class="panel sources" aria-labelledby="sources-h">
-    <h2 id="sources-h">Where the data comes from</h2>
-    <div class="source-grid">
-      <div>
-        <label for="run-select" class="field-label">Deposits (read-only)</label>
-        <select id="run-select"></select>
-        <p id="evidence-label" class="label"></p>
-        <p id="evidence-note" class="note"></p>
-      </div>
-      <div>
-        <span class="field-label">Customer credits being checked</span>
-        <p id="journal-label" class="label"></p>
-        <p id="journal-note" class="note"></p>
-      </div>
-    </div>
-    <div class="buttons more">
-      <button type="button" id="btn-import">Import credits file…</button>
-      <button type="button" id="btn-export">Export this copy</button>
-      <input type="file" id="file-input" accept=".json,application/json" hidden>
-    </div>
-    <p class="note">Edits change only a copy in this browser tab. The deposits and the original files never change. Only "Send two real test deposits" connects to Stellar testnet; nothing else on this page uses the network.</p>
-    <p class="note"><a href="wallet.html">Check your own testnet deposits (separate page) →</a></p>
-  </section>
-
-  <section class="panel" aria-labelledby="format-h">
-    <h2 id="format-h">Importing your own credits file</h2>
-    <p>Export your application's credits for this run as a JSON array. Each entry has
-      <code>hash</code> (the 64-character transaction hash your application recorded), <code>customer</code> (<code>"A"</code> or <code>"B"</code>) and
-      <code>units</code> (whole stroops as a string; <code>"500000000"</code> is 50 XLM).</p>
-    <p>Limits: Stellar testnet, native test XLM, one receiving contract, two customers, one transfer per transaction, files up to 64,000 bytes and 200 rows.
-      The file is read in this tab and never uploaded. From a terminal: <code>node trial.mjs run3 your-credits.json --text</code>.</p>
-  </section>
+<body class="demo">
+<header class="bar"><p class="logo">Libra</p><a href="wallet.html" id="own">Check your own deposits</a></header>
+<main>
+ <div class="copy">
+  <noscript><p>Libra needs JavaScript to send the test deposits and run the check in this tab.</p></noscript>
+  <h1 id="h" aria-live="polite"></h1>
+  <p class="say" id="say"><span id="say-text"></span><span class="progress" id="progress" aria-live="polite"></span></p>
+  <button class="go" id="go" type="button"></button>
+  <ul class="results" aria-live="polite">
+   <li id="r1"><small>Balances</small><b></b></li>
+   <li id="r2"><small>Customers</small><b></b></li>
+  </ul>
+ </div>
+ <div class="stage">
+ <svg viewBox="0 0 800 640" role="img" aria-labelledby="svgt"><title id="svgt"></title>
+  <path d="M388 100h24l14 470h-52z" fill="#2b3210"/><path d="M250 640c0-48 60-78 150-78s150 30 150 78z" fill="#2b3210"/>
+  <g id="beam"><path d="M136 104Q400 60 664 104L664 122Q400 100 136 122z" fill="#2b3210"/><circle cx="142" cy="113" r="15" fill="#2b3210"/><circle cx="658" cy="113" r="15" fill="#2b3210"/></g>
+  <circle cx="400" cy="100" r="34" fill="#2b3210"/><circle cx="400" cy="100" r="13" fill="#b4cb50"/>
+  <g id="pan0"><path d="M0 0L-112 262M0 0L112 262" stroke="#2b3210" stroke-width="6"/></g>
+  <g id="pan1"><path d="M0 0L-112 262M0 0L112 262" stroke="#2b3210" stroke-width="6"/></g>
+  <g id="coin0"><circle r="66" fill="#2b3210"/><circle r="58" fill="#fff8de"/><text y="14" font-size="62" fill="#2b3210">A</text><text class="amt" y="40" font-size="20" fill="#2b3210">50 XLM</text></g>
+  <g id="coin1"><circle r="66" fill="#2b3210"/><circle r="58" fill="#66751a"/><text y="14" font-size="62" fill="#fffceb">B</text><text class="amt" y="40" font-size="20" fill="#fffceb">50 XLM</text></g>
+  <g id="bowl0"><path d="M-134 262H134C126 330 74 356 0 356S-126 330-134 262z" fill="#2b3210"/><rect x="-92" y="284" width="184" height="46" rx="23" fill="#fff8de"/><text y="316" font-size="27" fill="#2b3210">Customer A</text></g>
+  <g id="bowl1"><path d="M-134 262H134C126 330 74 356 0 356S-126 330-134 262z" fill="#2b3210"/><rect x="-92" y="284" width="184" height="46" rx="23" fill="#66751a"/><text y="316" font-size="27" fill="#fffceb">Customer B</text></g>
+  <g id="tag0" class="tag"><path d="M-104-34H104a14 14 0 0 1 14 14V20a14 14 0 0 1-14 14H16L0 54-16 34H-104a14 14 0 0 1-14-14V-20a14 14 0 0 1 14-14z" fill="#b9231a"/><text y="9" font-size="27" fill="#fff"></text></g>
+  <g id="tag1" class="tag"><path d="M-104-34H104a14 14 0 0 1 14 14V20a14 14 0 0 1-14 14H16L0 54-16 34H-104a14 14 0 0 1-14-14V-20a14 14 0 0 1 14-14z" fill="#b9231a"/><text y="9" font-size="27" fill="#fff"></text></g>
+ </svg></div>
 </main>
-
-<footer class="wrap foot">
-  <p id="timer" class="note"></p>
-  <p class="note">Libra is a testnet check. The live demo sends only test XLM, from a throwaway testnet account made in this tab. Libra does not move real funds, correct real books or prove account ownership.</p>
-  <div id="announce" class="sr-only" aria-live="polite"></div>
-</footer>
+<footer class="foot"><p id="label"></p><button class="link" id="proof" type="button">See the proof</button></footer>
+<dialog id="d" aria-labelledby="dt"><div class="sheet"><button class="link" id="x" type="button">Close</button><h2 id="dt">The proof</h2><div id="recs"></div></div></dialog>
+<div id="announce" class="sr-only" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>
 </html>

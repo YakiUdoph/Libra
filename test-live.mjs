@@ -15,7 +15,7 @@ import {server} from './serve.mjs';
 const PORT=4181,URL_=process.env.LIVE_URL||'http://127.0.0.1:'+PORT+'/';
 const SHOTS='evidence/screens/',LOG='evidence/live-browser-runs.txt';mkdirSync(SHOTS,{recursive:true});
 const BROWSER=process.env.BROWSER||'edge',SOAK=Number(process.env.LIVE_SOAK||0),PAUSE=Number(process.env.LIVE_PAUSE||20);
-const DESKTOP={width:1280,height:900},PHONE={width:390,height:844};
+const DESKTOP={width:1270,height:731},PHONE={width:390,height:760};
 // Firefox has no mobile emulation in Playwright: the phone size there is the viewport only.
 const PHONE_OPTS=BROWSER==='firefox'?{}:{isMobile:true,hasTouch:true,deviceScaleFactor:2};
 const HOSTS=['soroban-testnet.stellar.org','horizon-testnet.stellar.org','friendbot.stellar.org'];
@@ -46,15 +46,19 @@ async function open(viewport,extra={}){
  await page.goto(URL_);
  return {page,problems,requests,net};
 }
-const status=page=>page.locator('#status').getAttribute('data-status');
+const status=page=>page.locator('#r2').getAttribute('data-status');
 const text=(page,sel)=>page.locator(sel).textContent();
 const live=page=>page.evaluate(()=>JSON.parse(JSON.stringify(window.__libraLive)));
-const primary=page=>page.evaluate(()=>[...document.querySelectorAll('.steps-bar button.primary')].map(b=>b.id).join(','));
+const primary=page=>page.locator('#go').textContent();
+// The coins on the scale: is each one shown?
+const coins=page=>page.evaluate(()=>[0,1].map(i=>document.getElementById('coin'+i).style.display!=='none'));
 const settle=page=>page.waitForTimeout(750);
 const finished=page=>page.waitForFunction(()=>['done','stopped'].includes(window.__libraLive?.phase),null,{timeout:240000,polling:500});
 const external=requests=>requests.filter(u=>!u.startsWith(URL_)&&!u.startsWith('data:'));
-async function fits(page,sel){
- return page.evaluate(sel=>scrollY===0&&sel.every(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return r&&r.height>0&&r.top>=0&&r.bottom<=innerHeight;}),sel);
+// The whole first page inside the viewport, with no scrolling.
+async function fits(page){
+ return page.evaluate(()=>{const de=document.documentElement;return de.scrollHeight<=innerHeight&&de.scrollWidth<=innerWidth&&
+  ['header','#h','#say','#go','#r1','#r2','.stage svg','footer'].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+.5;});});
 }
 const press=(page,sel,phone)=>phone&&BROWSER!=='firefox'?page.tap(sel):page.click(sel);
 const log=line=>appendFileSync(LOG,line+'\n');
@@ -76,42 +80,61 @@ async function liveOnce(tag,name,viewport,extra,shots){
  const {page,problems,requests,net}=await open(viewport,extra);
  let t0=Date.now(),L=null,why=null;
  try{
-  assert.equal(await primary(page),'btn-send');
+  assert.equal(await primary(page),'Send two test deposits');
   assert.deepEqual(external(requests),[],'opening the page makes no third-party request');
   assert.ok(!requests.some(u=>u.endsWith('/live.js')),'live.js is loaded only on demand');
   if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-1-before.png'});
   t0=Date.now();
-  await press(page,'#btn-send',phone);
-  await page.waitForFunction(()=>document.querySelector('#live-progress li.sent, #live-progress li.done:nth-child(3)')||window.__libraLive?.phase!=='running',null,{timeout:120000});
-  assert.match(await text(page,'#balance-check'),/Waiting for your new deposits/,'old results replaced while sending');
-  assert.match(await text(page,'#status'),/Waiting for your new deposits/);
-  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-2-sending.png'});
+  await press(page,'#go',phone);
+  // No coin before a deposit is confirmed; coin A as soon as deposit A is, while B is still on its way.
+  await page.waitForFunction(()=>window.__libraLive?.steps?.deploy,null,{timeout:120000});
+  assert.deepEqual(await coins(page),[false,false],'no coin before a confirmed deposit');
+  assert.match(await text(page,'#r1'),/Waiting/,'old results replaced while sending');
+  assert.match(await text(page,'#r2'),/Waiting/);
+  await page.waitForFunction(()=>window.__libraLive?.steps?.A?.state==='done'||window.__libraLive?.phase!=='running',null,{timeout:120000});
+  const early=await page.evaluate(()=>({B:window.__libraLive.steps.B?.state??null,coins:[0,1].map(i=>document.getElementById('coin'+i).style.display!=='none'),progress:document.querySelector('#progress').textContent}));
+  if(early.B!=='done'){
+   assert.deepEqual(early.coins,[true,false],'coin A dropped on confirmation, coin B not yet: '+JSON.stringify(early));
+   assert.match(early.progress,/^A is confirmed\. Sending 50 to B…$/);
+  }
+  await page.waitForTimeout(700);
+  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-2-deposit-A-confirmed.png'});
   await finished(page);
   L=await live(page);
   if(L.phase!=='done')throw new Error('live run stopped');
+  await page.waitForTimeout(800);
   assert.equal(await status(page),'MATCH');
-  assert.match(await text(page,'#context'),/^Live testnet run from this tab · credits written by this page · checked in this tab$/);
-  assert.match(await text(page,'#balance-check'),/All add up/);
-  const links=await page.locator('#live-progress a').evaluateAll(a=>a.map(x=>x.href));
-  assert.deepEqual(links,L.hashes.slice(1).map(x=>'https://stellar.expert/explorer/testnet/tx/'+x),'both deposit links shown');
-  const addr=await text(page,'#addr-list');
-  assert.match(addr,/Customer AW[A-Z2-7]{68}/);assert.match(addr,/Customer BW[A-Z2-7]{68}/);
-  assert.match(await text(page,'#addr-note'),/^Made in this tab for your live run/);
-  assert.ok(!addr.includes('WATIMPLINIYHYHBDXN45'),'new addresses, not the recorded run\'s');
-  assert.equal(await primary(page),'btn-swap');
-  assert.ok(await fits(page,['#problem','#step','.steps-bar button.primary','#balance-check','#status']),'problem, next button and both results fit after the live run');
+  assert.equal(await text(page,'#h'),'50 for A. 50 for B.');
+  assert.match(await text(page,'#r1'),/✓ Match/);assert.match(await text(page,'#r2'),/✓ Correct/);
+  assert.match(await text(page,'#label'),/^Live testnet deposits, made just now \(\d\d:\d\d UTC\)\. Made-up customers\.$/);
+  assert.deepEqual(await coins(page),[true,true]);
+  assert.equal(await primary(page),'Mix them up');
+  assert.ok(await fits(page),'the page fits after the live run');
   if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-3-sent.png'});
-  await press(page,'#btn-swap',phone);await page.waitForTimeout(260);
-  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-4-during-swap.png'});
-  await settle(page);await press(page,'#btn-compare',phone);await settle(page);
+  // the proof: the new W addresses and both deposit links
+  await press(page,'#proof',phone);
+  const recs=await text(page,'#recs');
+  assert.match(recs,/A’s own deposit addressW[A-Z2-7]{68}/);assert.match(recs,/B’s own deposit addressW[A-Z2-7]{68}/);
+  assert.ok(!recs.includes('WATIMPLINIYHYHBDXN45'),'new addresses, not the recorded run\'s');
+  const links=await page.locator('#recs a').evaluateAll(a=>a.map(x=>x.href));
+  assert.deepEqual(links,[L.hashes[1],L.hashes[2],L.hashes[0]].map(x=>'https://stellar.expert/explorer/testnet/tx/'+x),'deposit and set-up links');
+  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-4-proof.png'});
+  await press(page,'#x',phone);
+  await press(page,'#go',phone);await page.waitForTimeout(450);
+  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-5-during-mix.png'});
+  await page.waitForTimeout(1200);
+  assert.equal(await text(page,'#h'),'The scale is still level.');
+  await press(page,'#go',phone);await settle(page);
   assert.equal(await status(page),'MISMATCH');
-  assert.match(await text(page,'#balance-check'),/All add up/);
-  assert.match(await text(page,'#status'),/2 wrong credits/);
+  assert.match(await text(page,'#r1'),/✓ Match/);
+  assert.match(await text(page,'#r2'),/✕ 2 are wrong/);
+  assert.equal(await text(page,'#h'),'Level, but wrong.');
   await page.mouse.move(0,0);
-  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-5-after-check.png'});
-  await press(page,'#btn-restore',phone);await settle(page);
+  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-6-after-check.png'});
+  await press(page,'#go',phone);await page.waitForTimeout(1500);
   assert.equal(await status(page),'MATCH');
-  assert.match(await text(page,'#step'),/^Done\./);
+  assert.equal(await text(page,'#h'),'Now it’s right.');
+  if(shots)await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-7-put-right.png'});
   const hosts=new Set(external(requests).map(u=>new URL(u).host));
   assert.ok([...hosts].every(x=>HOSTS.includes(x)),'only Stellar testnet hosts: '+[...hosts]);
   assert.deepEqual(problems.filter(p=>!toolNoise(p)),[]);
@@ -123,7 +146,7 @@ async function liveOnce(tag,name,viewport,extra,shots){
  const s=L?.stopInfo;
  log(new Date().toISOString()+' '+tag+' '+name+' '+BROWSER+(process.env.LIVE_URL?' (static server '+process.env.LIVE_URL+')':'')+' '+(ok?'PASS':'FAIL')+' in '+secs+'s'+
   ' · steps after Send: '+(L?timings(L,t0):'-')+
-  (ok?' · MATCH, swapped MISMATCH (2 wrong credits, balances right), restored MATCH':'')+
+  (ok?' · MATCH, coin A shown on its confirmation, swapped MISMATCH (2 are wrong, balances match), restored MATCH':'')+
   (s?' · STOP kind='+s.kind+' step='+s.step+' phase='+s.phase+' at='+s.at+' message="'+s.message+'" error="'+s.detail+'"':'')+
   (!ok&&!s?' · test failure: '+why:'')+
   ' · hashes set-up '+(L?.hashes?.[0]??'-')+' A '+(L?.hashes?.[1]??'-')+' B '+(L?.hashes?.[2]??'-')+
@@ -134,7 +157,7 @@ async function liveOnce(tag,name,viewport,extra,shots){
 }
 
 if(SOAK){
- test('soak: '+SOAK+' full live runs in a row, every third on a 390x844 phone',{timeout:SOAK*(300+PAUSE)*1000},async()=>{
+ test('soak: '+SOAK+' full live runs in a row, every third on a 390x760 phone',{timeout:SOAK*(300+PAUSE)*1000},async()=>{
   const fails=[];
   for(let i=1;i<=SOAK;i++){
    const phone=i%3===0;
@@ -150,7 +173,7 @@ if(SOAK){
  test('live testnet run on desktop: two real deposits, swap, check, restore',async()=>{
   const r=await liveOnce('full','desktop',DESKTOP,{},true);assert.ok(r.ok,r.why);
  });
- test('live testnet run on a 390x844 phone',async()=>{
+ test('live testnet run on a 390x760 phone',async()=>{
   const r=await liveOnce('full','mobile',PHONE,PHONE_OPTS,true);assert.ok(r.ok,r.why);
  });
  for(const [name,viewport,extra] of [['mobile',PHONE,PHONE_OPTS],['desktop',DESKTOP,{}]]){
@@ -161,25 +184,31 @@ if(SOAK){
     if((route.request().postData()??'').includes('"sendTransaction"')&&++sends===3)return route.abort('connectionreset');
     return route.continue();
    });
-   await press(page,'#btn-send',viewport===PHONE);
+   await press(page,'#go',viewport===PHONE);
    await finished(page);
    const L=await live(page);
    assert.equal(L.phase,'stopped');assert.equal(L.stop,'uncertain',JSON.stringify(L.stopInfo));assert.equal(L.noResend,true);
    await page.waitForTimeout(8000);
    assert.equal(sends,3,'deposit B was never sent again');
-   assert.equal(await text(page,'#step'),'Deposit B was sent but not confirmed; it will not be sent again.');
-   assert.equal(await primary(page),'btn-recorded');
-   await page.evaluate(()=>window.scrollTo(0,0));
-   assert.ok(await fits(page,['#step','#btn-recorded']),'the message and the next button fit without scrolling');
-   assert.ok(await page.locator('#live-progress a[href$="'+L.hashes[2]+'"]').count(),'link to the unconfirmed transaction');
-   assert.match(await text(page,'#live-progress'),/\?Send 50 XLM to customer B's addresstransaction [0-9a-f]{8}… ↗not confirmed · not sent again/);
+   assert.equal(await text(page,'#h'),'The live run stopped.');
+   assert.equal(await text(page,'#say-text'),'Deposit B was sent but not confirmed; it will not be sent again.');
+   assert.equal(await primary(page),'Use the recorded deposits');
+   await page.waitForTimeout(800);
+   assert.ok(await fits(page),'the message and the next button fit without scrolling');
+   assert.deepEqual(await coins(page),[true,false],'coin A (confirmed) on the scale, coin B (not confirmed) not');
    await page.mouse.move(0,0);
-   await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-6-uncertain.png'});
-   await press(page,'#btn-recorded',viewport===PHONE);
-   assert.match(await text(page,'#context'),/^Recorded testnet replay/);
-   assert.equal(await primary(page),'btn-swap');
+   await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-8-uncertain.png'});
+   await press(page,'#proof',viewport===PHONE);
+   assert.ok(await page.locator('#recs a[href$="'+L.hashes[2]+'"]').count(),'link to the unconfirmed transaction');
+   assert.match(await text(page,'#recs'),/B50 XLM for BStatusSent but not confirmed; it will not be sent again/);
+   await page.screenshot({caret:'initial',path:SHOTS+'live-'+name+'-9-uncertain-proof.png'});
+   await press(page,'#x',viewport===PHONE);
+   await press(page,'#go',viewport===PHONE);
+   assert.match(await text(page,'#label'),/^Recorded testnet deposits from 19 December 2026\./);
+   assert.equal(await primary(page),'Mix them up');
    assert.equal(await status(page),'MATCH');
-   assert.equal(await page.locator('#btn-send').isDisabled(),true,'Send stays off after an uncertain result');
+   assert.equal(await page.evaluate(()=>window.__libraLive.noResend),true,'no send after an uncertain result');
+   assert.ok(!(await page.locator('#go').textContent()).includes('Send'),'the main button never offers Send again');
    assert.equal(sends,3);
    assert.deepEqual(problems.filter(p=>!toolNoise(p)&&!/ERR_CONNECTION_RESET|Failed to load resource|NS_ERROR|network|Cross-Origin Request Blocked.*soroban-testnet\.stellar\.org/i.test(p)),[]);
    log(new Date().toISOString()+' uncertain '+name+' '+BROWSER+' PASS · set-up '+L.hashes[0]+' and A '+L.hashes[1]+' confirmed · B '+L.hashes[2]+

@@ -24,5 +24,5 @@ await build({entryPoints:{live:'web/live.js'},bundle:true,minify:true,format:'ii
  target:['es2022'],outdir:'dist',legalComments:'linked',logLevel:'warning'});
 for(const f of ['index.html','wallet.html','styles.css'])copyFileSync('web/'+f,'dist/'+f);
 mkdirSync('dist/fonts',{recursive:true});
-for(const f of ['Inter-latin-var.woff2','OFL.txt'])copyFileSync('web/fonts/'+f,'dist/fonts/'+f);
+for(const f of ['Gabarito-latin-var.woff2','Gabarito-OFL.txt'])copyFileSync('web/fonts/'+f,'dist/fonts/'+f);
 console.log('Built dist/ with runs:',runs.map(r=>r.dir).join(', '));
