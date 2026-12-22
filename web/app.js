@@ -43,6 +43,11 @@ function renderSources(){
 // ---------- the two results ----------
 function renderResults(){
   const res=state.result,bal=$('balance-check'),lib=$('status');
+  if(state.live.phase==='running'){
+    checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Waiting for your new deposits'});
+    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Waiting for your new deposits',word:'WAITING'});
+    return;
+  }
   if(state.stale||!res){
     checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
     checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The credits changed. Press Check.'});
@@ -82,6 +87,7 @@ function moveLine(key,g,from,to){
 function renderFlow(){
   const r=run(),base=check({...r,journal:r.journal}),box=$('flow');
   flowFrames.forEach(cancelAnimationFrame);flowFrames=[];
+  if(state.live.phase==='running'){box.replaceChildren();$('flow-cap').textContent='Waiting for your new deposits.';flowNow.clear();return;}
   if(!base.receipts){box.replaceChildren();$('flow-cap').textContent='';flowNow.clear();return;}
   const res=state.stale?null:state.result,checked=!!res?.rows;
   const deps=base.receipts,custs=['A','B'];
@@ -223,14 +229,16 @@ function renderNext(){
 }
 
 // ---------- live run: progress, stop message, addresses ----------
-const LIVE_STEPS=[['network','Reach Stellar testnet'],['account','Make a throwaway testnet account (Friendbot gives it test XLM)'],
+const LIVE_STEPS=[['network','Reach Stellar testnet'],['account','Make a throwaway testnet account'],
   ['deploy','Set up the receiving contract'],['A','Send 50 XLM to customer A\'s address'],['B','Send 50 XLM to customer B\'s address'],
   ['read','Read both deposits back from the ledger']];
 const txLink=(hash,label,shown='transaction '+hash.slice(0,8)+'… ↗')=>h('a',{href:EXPLORER+hash,target:'_blank',rel:'noopener noreferrer',
   'aria-label':'Open the '+label+' transaction '+hash.slice(0,10)+' on stellar.expert testnet explorer (new tab)'},shown);
 function renderProgress(){
   const L=state.live,box=$('live-progress');
-  window.__libraLive={phase:L.phase,stop:L.stop?.kind??null,noResend:L.noResend,hashes:['deploy','A','B'].map(k=>L.steps[k]?.hash??null)};
+  // For tests and diagnosis: public data only (no key). stopInfo has the exact step, phase, error and time of a stop.
+  window.__libraLive={phase:L.phase,stop:L.stop?.kind??null,stopInfo:L.stop,noResend:L.noResend,
+    hashes:['deploy','A','B'].map(k=>L.steps[k]?.hash??null),steps:L.steps};
   box.hidden=L.phase==='idle';
   if(L.phase==='done'){
     box.replaceChildren(h('li',{class:'done summary-line'},h('span',{class:'icon','aria-hidden':'true'},'✓'),
@@ -238,22 +246,19 @@ function renderProgress(){
     return;
   }
   const ICON={done:'✓',active:'…',sent:'…',stop:'✗',uncertain:'?'};
-  box.replaceChildren(...LIVE_STEPS.filter(([k])=>L.phase==='running'||L.steps[k]).map(([k,label])=>{
+  // After a stop, list only the step that failed and the steps with a transaction link, so the message and the
+  // recorded-run button stay in view on a phone.
+  const shown=([k])=>L.phase==='running'||L.steps[k]&&(L.steps[k].hash||['stop','uncertain'].includes(L.steps[k].state));
+  box.replaceChildren(...LIVE_STEPS.filter(shown).map(([k,label])=>{
     const st=L.steps[k]??{};
     return h('li',{class:st.state??'todo'},h('span',{class:'icon','aria-hidden':'true'},ICON[st.state]??'·'),h('span',{},label),
       st.hash?h('span',{},txLink(st.hash,label.toLowerCase())):null,
       st.state==='sent'?h('span',{},'waiting for the ledger'):st.state==='uncertain'?h('span',{},'not confirmed · not sent again'):null);
   }));
 }
-// The stop message, shown as the step text while the recorded run is offered. The unconfirmed
-// transaction's link stays in the progress list.
-function stopText(){
-  const st=state.live.stop,parts=[st.message];
-  if(st.kind==='unavailable')parts.push('No deposit was sent.');
-  if(st.kind==='failed')parts.push(st.confirmed+' of 3 transactions were confirmed. Nothing is waiting to be applied.');
-  if(st.kind==='uncertain')parts.push(st.confirmed+' of 3 transactions were confirmed before it.');
-  return parts.join(' ');
-}
+// The stop message: one short sentence, shown as the step text while the recorded run is offered.
+// Transaction links and what was confirmed stay in the progress list.
+const stopText=()=>state.live.stop.message;
 const plainId=(value,label)=>h('span',{class:'idline'},h('span',{class:'addr'},value),
   h('button',{type:'button',class:'small','aria-label':'Copy '+label,onclick:()=>copyText(value,label)},'Copy'));
 function renderAddresses(){
@@ -338,18 +343,19 @@ async function send(){
   const stop=e=>{
     const kind=e?.kind??'uncertain';
     L.phase='stopped';L.offer=true;
-    L.stop={kind,message:e?.kind?e.message:'The live run stopped unexpectedly. Libra will not send anything again.',confirmed:e?.confirmed??0,hash:e?.hash,hashes:e?.hashes};
+    L.stop={kind,message:e?.kind?e.message:'The live run stopped unexpectedly; nothing will be sent again.',confirmed:e?.confirmed??0,hash:e?.hash,hashes:e?.hashes,
+      step:e?.step??L.current,phase:e?.phase??null,detail:e?.detail??(e?.kind?null:'page error: '+(e?.name||'Error')+': '+String(e?.message??e).slice(0,300)),at:e?.at??new Date().toISOString()};
     if(kind==='uncertain')L.noResend=true;
     const at=e?.step??L.current;
     if(at&&L.steps[at]?.state!=='done')L.steps[at]={...L.steps[at],state:kind==='uncertain'?'uncertain':'stop'};
     renderAll();announce(stopText()+' You can use the recorded testnet run instead.');
   };
   let mod;
-  try{mod=await loadLive();}catch{return stop({kind:'unavailable',message:'The live demo could not be loaded.',confirmed:0});}
+  try{mod=await loadLive();}catch{return stop({kind:'unavailable',message:'The live demo could not load, so nothing was sent.',confirmed:0,step:'network',phase:'load live.js',detail:'script load failed'});}
   try{
     const r=await mod.run(ev=>{
       if(ev.step==='addresses')L.addresses={pool:ev.pool,routes:ev.routes};
-      else{L.steps[ev.step]={...L.steps[ev.step],...ev};if(ev.state==='active')L.current=ev.step;}
+      else{const old=L.steps[ev.step];L.steps[ev.step]={...old,...ev,times:{...old?.times,[ev.state]:ev.at}};if(ev.state==='active')L.current=ev.step;}
       renderProgress();renderAddresses();
     });
     const old=RUNS.findIndex(x=>x.meta.kind==='live');

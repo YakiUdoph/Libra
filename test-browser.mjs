@@ -480,7 +480,9 @@ for(const [name,viewport,extra] of [['desktop',DESKTOP,{}],['mobile',PHONE,PHONE
   if(name==='desktop')await page.click('#btn-send');else await page.tap('#btn-send');
   await page.waitForFunction(()=>window.__libraLive?.phase==='stopped',null,{timeout:60000});
   assert.equal((await page.evaluate(()=>window.__libraLive)).stop,'unavailable');
-  assert.equal(await text(page,'#step'),'Stellar testnet is not responding right now. No deposit was sent.');
+  assert.equal(await text(page,'#step'),'Stellar testnet did not answer, so nothing was sent.');
+  const info=(await page.evaluate(()=>window.__libraLive)).stopInfo;
+  assert.equal(info.step,'network');assert.equal(info.phase,'getNetwork');assert.match(info.detail,/Failed to fetch|NetworkError/);assert.ok(Date.parse(info.at)>0,'exact step, phase, error and time recorded');
   assert.ok(cut.length>=1&&cut.every(x=>!x.includes('sendTransaction')),'nothing was submitted');
   assert.ok(requests.some(u=>u.endsWith('/live.js')),'live.js loaded on demand');
   assert.equal(await highlighted(page),'btn-recorded');
@@ -499,6 +501,58 @@ for(const [name,viewport,extra] of [['desktop',DESKTOP,{}],['mobile',PHONE,PHONE
   assert.equal(await page.locator('#btn-send').isDisabled(),false,'nothing is pending, so trying again is allowed');
   assert.equal(await page.locator('#btn-recorded').isHidden(),true);
   assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(p)),[]);
+  await page.close();
+ });
+}
+
+// Offline stand-ins for testnet: getNetwork answers, everything else is cut. No transaction can be built or sent.
+const fakeNetwork=(route,{friendbot})=>{
+ const req=route.request(),u=new URL(req.url());
+ if(u.host==='soroban-testnet.stellar.org'){
+  const body=JSON.parse(req.postData()??'{}');
+  if(body.method==='getNetwork')return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},
+   body:JSON.stringify({jsonrpc:'2.0',id:body.id,result:{passphrase:'Test SDF Network ; September 2015',protocolVersion:23}})});
+ }
+ if(u.host==='friendbot.stellar.org'&&friendbot)return friendbot(route);
+ return route.abort('internetdisconnected');
+};
+const STELLAR=/^https:\/\/(soroban-testnet|horizon-testnet|friendbot)\.stellar\.org\//;
+
+test('live demo: while sending, the old results are replaced by "Waiting for your new deposits"',async()=>{
+ const {page}=await open(DESKTOP);
+ let release;const held=new Promise(r=>{release=r;});
+ await page.route(STELLAR,route=>fakeNetwork(route,{friendbot:async r=>{await held;return r.abort('internetdisconnected');}}));
+ await page.click('#btn-send');
+ await page.waitForFunction(()=>window.__libraLive?.steps?.account?.state==='active');
+ assert.equal(await status(page),'WAITING');
+ assert.equal(await text(page,'#balance-check'),'Balances…Waiting for your new deposits');
+ assert.equal(await text(page,'#status'),'Customers…Waiting for your new deposits');
+ assert.equal(await text(page,'#flow-cap'),'Waiting for your new deposits.');
+ assert.equal(await page.locator('#flow svg').count(),0,'the old drawing is gone');
+ assert.equal(await page.locator('#btn-send').isDisabled(),true);
+ release();
+ await page.waitForFunction(()=>window.__libraLive?.phase==='stopped');
+ await page.close();
+});
+
+for(const [name,viewport,extra] of [['desktop',DESKTOP,{}],['mobile',PHONE,PHONE_OPTS]]){
+ test('live demo when the testnet faucet fails ('+name+'): one short sentence, nothing sent, recorded run offered and in view',async()=>{
+  const {page,problems}=await open(viewport,extra);
+  await page.route(STELLAR,route=>fakeNetwork(route,{friendbot:r=>r.fulfill({status:502,headers:{'access-control-allow-origin':'*'},body:'bad gateway'})}));
+  if(name==='desktop')await page.click('#btn-send');else await page.tap('#btn-send');
+  await page.waitForFunction(()=>window.__libraLive?.phase==='stopped',null,{timeout:60000});
+  const L=await page.evaluate(()=>window.__libraLive);
+  assert.equal(L.stop,'unavailable');
+  assert.deepEqual([L.stopInfo.step,L.stopInfo.phase,L.stopInfo.detail],['account','friendbot','HTTP 502 bad gateway']);
+  assert.equal(await text(page,'#step'),'The testnet faucet refused, so nothing was sent.');
+  assert.equal(await highlighted(page),'btn-recorded');
+  assert.equal(await text(page,'#live-progress'),'✗Make a throwaway testnet account');
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const f=await aboveFold(page);assert.ok(f.ok,'message, the offer and both results fit: '+JSON.stringify(f));
+  if(name==='desktop')await page.click('#btn-recorded');else await page.tap('#btn-recorded');
+  assert.match(await text(page,'#context'),/^Recorded testnet replay/);
+  assert.equal(await highlighted(page),'btn-swap');
+  assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|502/.test(p)),[]);
   await page.close();
  });
 }

@@ -1,6 +1,6 @@
 # Libra · UI style
 
-Libra's own look: calm, plain and exact, in the spirit of quiet finance products. It copies no company's logo, colours, wording or layout. These rules apply to every page in `web/`. DESIGN.md (evidence design) still applies alongside them.
+Libra's own look: calm, plain and exact, in the spirit of quiet finance products. It copies no company's logo, colours, wording or layout. These rules apply to every page in `web/`. The evidence rules still apply alongside them: live data, recorded replays and edited or made-up entries are always labelled, and expected and observed credits are shown side by side.
 
 ## Colour
 
