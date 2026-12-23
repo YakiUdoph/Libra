@@ -85,10 +85,11 @@ function progressText(){
 function words(){
  const r=S.phase==='swap'?S.pending:S.result;
  switch(S.phase){
-  case 'start':return ['Did everyone get their own money?','On Stellar, one contract can give every customer their own deposit address. Libra proves each deposit reached the right person.','Send two test deposits'];
+  case 'start':return ['Did everyone get their own money?','For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra checks who each deposit was sent to.','Send two test deposits'];
   case 'busy':return ['Sending '+amount('A')+' to each customer','Two deposits are on their way to two different addresses.','Sending…'];
   case 'stopped':return ['The live run stopped.',S.live.stop.message,'Use the recorded deposits'];
-  case 'sent':return [amount('A')+' for A. '+amount('B')+' for B.','Both deposits arrived. Now make the mistake a real app could make: mix up the two customers.','Mix them up'];
+  case 'sent':if(S.source==='recorded')return ['Recorded on '+longDate(r.receipts.at(-1).timestamp),S.why+' These are two real deposits made earlier: '+amount('A')+' for A, '+amount('B')+' for B. Now make the mistake a real app could make: mix them up.','Mix them up'];
+   return [amount('A')+' for A. '+amount('B')+' for B.','Both deposits arrived. Now make the mistake a real app could make: mix up the two customers.','Mix them up'];
   case 'swap':{
    const b=r.balances,same=zero(b)&&b.A.posted===b.B.posted;
    return [zero(b)?'The scale is still level.':'The totals changed.',
@@ -258,8 +259,9 @@ function stopped(e){
  if(step&&L.steps[step]?.state!=='done')L.steps[step]={...L.steps[step],state:kind==='uncertain'?'uncertain':'stop'};
  setPhase('stopped');announce(L.stop.message+' You can use the recorded deposits instead.');
 }
-function useRecorded(){
- clearScale();drop(0,0);drop(1,400);
+// The recorded deposits stand in for a live run that stopped or could not be confirmed; the words say which.
+function useRecorded(why){
+ S.why=why;clearScale();drop(0,0);drop(1,400);
  show(RECORDED,'recorded');
 }
 function swap(){
@@ -278,8 +280,8 @@ function restore(){
  S.journal=clone(S.run.journal);S.result=check({...S.run,journal:S.journal});S.pending=null;tagOn=[false,false];
  moveTo(pans(S.journal));setPhase(S.result.status==='MATCH'?'good':'unsure');
 }
-const ACTIONS={start:send,busy:()=>{},stopped:useRecorded,sent:swap,swap:compare,bad:restore,good:()=>setPhase('sent'),
- unsure:()=>{if(S.source==='live')useRecorded();else location.href='wallet.html';}};
+const ACTIONS={start:send,busy:()=>{},stopped:()=>useRecorded('The live run did not finish.'),sent:swap,swap:compare,bad:restore,good:()=>setPhase('sent'),
+ unsure:()=>{if(S.source==='live')useRecorded('Libra could not confirm the live deposits.');else location.href='wallet.html';}};
 
 $('go').addEventListener('click',()=>ACTIONS[S.phase]());
 $('proof').addEventListener('click',()=>{renderProof();$('d').showModal();});

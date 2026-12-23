@@ -1,5 +1,5 @@
 // Libra live demo: two real test deposits on Stellar testnet, sent from a throwaway account made in this tab.
-// Loaded only when the user presses "Send two real test deposits", so opening the page makes no network request.
+// Loaded only when the user presses "Send two real test deposits", so opening the page loads only its own files.
 // The secret key exists only inside run() and is dropped when it returns; it is never stored, logged or sent.
 // A transaction that was submitted but not confirmed is looked up by its hash only, and never sent again.
 // Every stop carries the exact step, sub-phase, underlying error and time (Stop.step, .phase, .detail, .at), so a

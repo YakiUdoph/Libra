@@ -30,6 +30,10 @@ if(site&&!/^[a-z0-9.-]+$/i.test(site))throw new Error('unexpected VERCEL_PROJECT
 const index=readFileSync('web/index.html','utf8');
 writeFileSync('dist/index.html',site?index.replace('<meta property="og:image" content="og.png">',
  '<meta property="og:image" content="https://'+site+'/og.png">\n<meta property="og:url" content="https://'+site+'/">'):index);
+// The Apache-2.0 licence texts of the two Apache-licensed packages bundled into app.js, wallet-app.js and live.js.
+mkdirSync('dist/licenses',{recursive:true});
+copyFileSync('node_modules/@stellar/stellar-sdk/LICENSE','dist/licenses/stellar-sdk-LICENSE.txt');
+copyFileSync('node_modules/@stellar/js-xdr/LICENSE.md','dist/licenses/js-xdr-LICENSE.txt');
 mkdirSync('dist/fonts',{recursive:true});
 for(const f of ['Gabarito-latin-var.woff2','Gabarito-OFL.txt'])copyFileSync('web/fonts/'+f,'dist/fonts/'+f);
 console.log('Built dist/ with runs:',runs.map(r=>r.dir).join(', '));

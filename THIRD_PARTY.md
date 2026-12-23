@@ -1,6 +1,6 @@
 # Third-party components
 
-Libra itself is released under the MIT License ([LICENSE](LICENSE)). The components below keep their own licenses.
+Libra itself is released under the MIT License ([LICENSE](LICENSE)). The components below keep their own licenses. `npm run build` copies the Apache-2.0 licence texts of @stellar/stellar-sdk and @stellar/js-xdr into `dist/licenses/`.
 
 | Component | Version | License | Use |
 |---|---|---|---|

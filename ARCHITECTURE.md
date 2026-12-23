@@ -44,8 +44,8 @@ For a two-customer run, `check.mjs` reads a manifest (`input.json`: sender, pool
    - Its exact amount and its routing ID (`to_muxed_id`) are read.
    - The routing ID must be in the route map, the event must belong to the expected transaction, and that transaction must hold only one such event.
 4. **A second source agrees.** Each signed envelope from Horizon must:
-   - give back its transaction hash when recomputed;
-   - carry the sender's signature;
+   - give back its transaction hash when recomputed (the hash covers the whole signed transaction, so the sender may sign with one key or several);
+   - have the run's sender as its source;
    - decode, at the operation index taken from the event ID, to the same destination, routing ID and amount as the RPC event.
 5. **Only then is the journal read.**
    - It is checked for shape and size first.
@@ -88,14 +88,14 @@ Each coin on the scale drops when its deposit is confirmed. Afterwards the page 
 
 If the answer to a submission is lost, the transaction is looked up by its hash and never sent again. A stopped run says what happened in one sentence and offers the recorded deposits.
 
-The page makes no network request until Send is pressed. Its Content-Security-Policy allows connections only to the testnet RPC, Horizon and Friendbot. `wallet.html` allows none.
+The page loads only its own files until Send is pressed. Its Content-Security-Policy allows connections only to the testnet RPC, Horizon and Friendbot. `wallet.html` allows none.
 
 ## Known limits
 
 - Testnet and native test XLM only.
 - **Two-customer runs:** exactly two customers, one pool, one relevant transfer per transaction, one page of RPC events, and journals of up to 200 rows and 64,000 bytes.
 - **Wallet scans:** one receiving address per scan, up to 200,000 ledgers, and only within RPC retention (about 7 days). Up to 2 MB per file, 10,000 journal rows and 10,000 routes.
-- **Operations:** direct contract transfers, classic payments and account creation. Path payments, claimable balances, account merges, transfers made from inside other contracts and fee-bump envelopes have not been tested live. Anything that cannot be verified gives INCONCLUSIVE.
+- **Operations:** direct contract transfers, classic payments and account creation. Path payments, claimable balances, account merges, transfers made from inside other contracts and fee-bump envelopes have not been tested live. Anything that cannot be verified gives INCONCLUSIVE. One path payment to the receiving address makes the whole scanned range INCONCLUSIVE, and anyone can send one.
 - **Routing:** MemoHash, MemoReturn and non-UTF-8 text memos are reported as unsupported.
 - **Trust:**
   - The route map and saved evidence are trusted snapshots. Libra checks that they are consistent with each other and with the signed envelopes, but it cannot prove the route map is the one your system uses.

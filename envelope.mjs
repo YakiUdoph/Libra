@@ -1,8 +1,8 @@
 // Signed-envelope verification shared by the run checker (check.mjs) and the wallet checker (wallet.mjs).
-// Recomputes each transaction hash from the saved signed envelope, checks a signature from the source
-// account, and decodes the exact operation an event came from (by the operation index in its event ID).
+// Recomputes each transaction hash from the saved signed envelope (the hash covers the whole transaction body,
+// not the signatures, so a multisig sender is fine), and decodes the exact operation an event came from (by the operation index in its event ID).
 // Browser-safe: no node: imports.
-import {TransactionBuilder,FeeBumpTransaction,Keypair,Networks,Address,MuxedAccount,StrKey,
+import {TransactionBuilder,FeeBumpTransaction,Networks,Address,MuxedAccount,StrKey,
  encodeMuxedContractAddress,extractBaseAddress,scValToNative} from '@stellar/stellar-sdk/base';
 
 export class Unverified extends Error {}
@@ -51,18 +51,12 @@ export function parseEnvelope(envelopeXdr,expectedHash){
  const hash=hex(tx.hash());
  need(hash===expectedHash,'The signed envelope does not hash to '+short(expectedHash)+' (recomputed '+short(hash)+').');
  const inner=tx instanceof FeeBumpTransaction?tx.innerTransaction:tx;
- // At least one signature must come from the inner transaction's source account.
- const kp=Keypair.fromPublicKey(inner.source);
- const innerHash=inner.hash();
- const sigBytes=s=>{const v=typeof s.signature==='function'?s.signature():s.signature;return v?.bytes??v;};
- need(inner.signatures.some(s=>{try{return kp.verify(innerHash,sigBytes(s));}catch{return false;}}),
-  'Transaction '+short(expectedHash)+' carries no valid signature from its source account '+inner.source+'.');
  return {tx,inner,hash,source:inner.source};
 }
 
 // Typed routing value. Numeric IDs (W, M, MemoID) and text memos never compare equal: {type:'id',value:'123'}
 // and {type:'text',value:'123'} are different keys. Text must be valid UTF-8; anything else is kept as hex.
-const utf8=new TextDecoder('utf-8',{fatal:true});
+const utf8=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 export const routingKey=r=>r?r.type+':'+r.value:null;
 export const sameRouting=(a,b)=>routingKey(a)===routingKey(b);
 export function routingFromBytes(type,bytes){

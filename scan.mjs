@@ -4,7 +4,7 @@
 // Writes NAME/scan.json and NAME/envelopes.json once. If RPC no longer holds part of the range, the scan is
 // still written, marked incomplete with the RPC's reason, so the checker reports INCONCLUSIVE.
 import * as S from '@stellar/stellar-sdk';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {network,token} from './check.mjs';
 import {parseCursor,WALLET_LIMITS} from './wallet.mjs';
 import {parseEnvelope} from './envelope.mjs';
@@ -17,6 +17,7 @@ if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from)usage('--from
 if(to-from+1>WALLET_LIMITS.maxRangeLedgers)usage('The range is limited to '+WALLET_LIMITS.maxRangeLedgers+' ledgers.');
 if(!/^[\w./-]{1,120}$/.test(out??'')||out.includes('..'))usage('--out must be a new local directory path.');
 if(!Number.isInteger(pageLimit)||pageLimit<1||pageLimit>1000)usage('--page-limit must be 1-1000.');
+if(existsSync(out))usage('--out '+out+' already exists. Choose a new directory; scan.mjs never overwrites a scan.');
 
 const server=new S.rpc.Server('https://soroban-testnet.stellar.org',{timeout:35000});
 const sym=S.nativeToScVal('transfer',{type:'symbol'}).toXDR('base64');

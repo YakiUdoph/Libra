@@ -1,0 +1,57 @@
+{
+  "format": "libra-wallet-scan/1",
+  "network": "Test SDF Network ; September 2015",
+  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "receiving": "GBTNH2XSPKVCBAHZCB35FREY3RMWS27BJSEZC3CMLLB37QIX7X2KYHUD",
+  "fromLedger": 6399923,
+  "toLedger": 6399924,
+  "pageLimit": 100,
+  "scannedAt": "2026-12-23T10:55:07.537Z",
+  "rpc": {
+    "oldestLedger": 6278970,
+    "latestLedger": 6399929
+  },
+  "pages": [
+    {
+      "request": {
+        "startLedger": 6399923,
+        "endLedger": 6399925
+      },
+      "count": 2,
+      "kept": 2,
+      "cursor": "0027487468571852799-4294967295"
+    }
+  ],
+  "complete": true,
+  "error": null,
+  "events": [
+    {
+      "id": "0027487459982008320-0000000000",
+      "hash": "5886e2ca15803056fb3971b4e9775c757c89c6ca1bb4cb9878db8fccec9b0916",
+      "ledger": 6399923,
+      "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "type": "contract",
+      "topics": [
+        "AAAADwAAAAh0cmFuc2Zlcg==",
+        "AAAAEgAAAAAAAAAAIRvrqtH+PVuW3UZu5xBUQVU+SpN35i6ljJKwu6yvW+Y=",
+        "AAAAEgAAAAAAAAAAZtPq8nqqIID5EHfSxJjcWWlr4UyJkWxMWsO/wRf99Kw=",
+        "AAAADgAAAAZuYXRpdmUAAA=="
+      ],
+      "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAACO+7v2JvYi03"
+    },
+    {
+      "id": "0027487464276901888-0000000000",
+      "hash": "a750112f8b9cae10a7f8e80ba37660971d374331678e6838440a3c30c4982330",
+      "ledger": 6399924,
+      "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "type": "contract",
+      "topics": [
+        "AAAADwAAAAh0cmFuc2Zlcg==",
+        "AAAAEgAAAAAAAAAAIRvrqtH+PVuW3UZu5xBUQVU+SpN35i6ljJKwu6yvW+Y=",
+        "AAAAEgAAAAAAAAAAZtPq8nqqIID5EHfSxJjcWWlr4UyJkWxMWsO/wRf99Kw=",
+        "AAAADgAAAAZuYXRpdmUAAA=="
+      ],
+      "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAABWJvYi03AAAA"
+    }
+  ]
+}

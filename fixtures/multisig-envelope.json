@@ -1,0 +1,6 @@
+{
+ "note": "Real testnet transaction, 23 Dec 2026: a payment from an account whose master key weight is 0, signed only by its co-signer.",
+ "hash": "b7047e527db446f5ed0a087aa486f0433fc5a5422a32e472ef25130bcb15d834",
+ "ledger": 6399926,
+ "envelopeXdr": "AAAAAgAAAAD704f7+DB7aOtz1DAtaKmaPVxdVJ6l4eVIjivvhWgEyAAAA+gAYaexAAAAAgAAAAEAAAAAAAAAAAAAAABrK6jtAAAAAQAAAAVib2ItNwAAAAAAAAEAAAAAAAAAAQAAAABm0+ryeqoggPkQd9LEmNxZaWvhTImRbExaw7/BF/30rAAAAAAAAAAAAcnDgAAAAAAAAAABYBv0LQAAAECRpCN3Z+y8eHC6gaFP5x/hlhX/9JF6UTojmqSm//QVF6xg2X5QVVp+1IBl9vOIPjuBwkMsDIfXuczUHNy2nI0I"
+}

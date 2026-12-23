@@ -177,3 +177,16 @@ test('text route map entries are validated',()=>{
  assert.match(run(text,x=>x.routes.routes.push({memoText:'123',customer:'zed'})).reason,/memo text "123" is listed twice/);
  assert.equal(run(text,x=>x.routes.routes.push({memoText:'124',customer:'zed'})).status,'MISMATCH','text "124" may coexist with number 124');
 });
+
+test('a text memo keeps its byte-order mark: "\\uFEFFbob-7" and "bob-7" are different routes',()=>{
+ // Real testnet scan (23 Dec 2026): one payment with memo bytes EF BB BF "bob-7", one with plain "bob-7".
+ const bom={scan:J('scans/bom-memo/scan.json'),envelopes:J('scans/bom-memo/envelopes.json'),
+  routes:{receiving:'GBTNH2XSPKVCBAHZCB35FREY3RMWS27BJSEZC3CMLLB37QIX7X2KYHUD',routes:[{memoText:'bob-7',customer:'bob'},{memoText:'\uFEFFbob-7',customer:'mallory'}]}};
+ const withBom='5886e2ca15803056fb3971b4e9775c757c89c6ca1bb4cb9878db8fccec9b0916',plain='a750112f8b9cae10a7f8e80ba37660971d374331678e6838440a3c30c4982330';
+ const right=checkWallet({...structuredClone(bom),journal:[{hash:withBom,customer:'mallory',units:'100000000'},{hash:plain,customer:'bob',units:'50000000'}]});
+ assert.equal(right.status,'MATCH');
+ assert.deepEqual(right.deposits.map(d=>[d.routingType,d.routingId,d.expectedCustomer]),[['text','\uFEFFbob-7','mallory'],['text','bob-7','bob']]);
+ const bobGetsBoth=checkWallet({...structuredClone(bom),journal:[{hash:withBom,customer:'bob',units:'100000000'},{hash:plain,customer:'bob',units:'50000000'}]});
+ assert.equal(bobGetsBoth.status,'MISMATCH');
+ assert.deepEqual(bobGetsBoth.findings.map(f=>[f.kind,f.expectedCustomer,f.observedCustomer]),[['wrong-customer','mallory','bob']]);
+});

@@ -23,3 +23,6 @@ staging-journal.json
 *.private.json
 private/
 exports/
+
+# Screenshots written by the browser tests (copy one into evidence/screens/ deliberately)
+test-screens/

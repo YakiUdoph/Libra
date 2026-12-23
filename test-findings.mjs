@@ -116,7 +116,7 @@ test('CLI and engine produce identical findings and documented exit codes',()=>{
  }
 });
 
-test('signed envelopes: hash recomputed, sender signature, destination, routing ID and amount must agree with events',async()=>{
+test('signed envelopes: hash recomputed, sender, destination, routing ID and amount must agree with events',async()=>{
  const {xdr,nativeToScVal,scValToNative,encodeMuxedContractAddress}=await import('@stellar/stellar-sdk/base');
  const reencode=(ev,f)=>{const v=scValToNative(xdr.ScVal.fromXDR(ev.value,'base64'));f(v);
   ev.value=nativeToScVal(v,{type:{amount:['symbol','i128'],to_muxed_id:['symbol','u64']}}).toXDR('base64');};
@@ -133,4 +133,23 @@ test('signed envelopes: hash recomputed, sender signature, destination, routing 
  }
  // The intact evidence still verifies for every recorded run.
  for(const d of ['run1','run2','run3','run1797956179834'])assert.equal(check(run(d)).status,'MATCH',d);
+});
+test('a payment from a multisig account is accepted; the recomputed hash must still match',async()=>{
+ const {parseEnvelope}=await import('./envelope.mjs');
+ // Real testnet transaction (23 Dec 2026): the sending account's master key weight is 0, so its co-signer signed alone.
+ const m=fixture('multisig-envelope');
+ const p=parseEnvelope(m.envelopeXdr,m.hash);
+ assert.equal(p.hash,m.hash);assert.equal(p.source,'GD55HB737AYHW2HLOPKDALLIVGND2XC5KSPKLYPFJCHCX34FNACMREIY');
+ assert.throws(()=>parseEnvelope(m.envelopeXdr,'0'.repeat(64)),/does not hash to/);
+ const bytes=Buffer.from(m.envelopeXdr,'base64');bytes[60]^=1; // one bit of the signed transaction body
+ assert.throws(()=>parseEnvelope(bytes.toString('base64'),m.hash),/does not hash to|could not be decoded/);
+});
+
+test('scan.mjs refuses an output folder that already exists, with a plain message and no stack trace',()=>{
+ let r;
+ try{execFileSync(process.execPath,['scan.mjs','--address','GBTNH2XSPKVCBAHZCB35FREY3RMWS27BJSEZC3CMLLB37QIX7X2KYHUD','--from','1','--to','2','--out','fixtures'],{encoding:'utf8',stdio:'pipe'});}
+ catch(e){r=e;}
+ assert.equal(r?.status,2);
+ assert.match(r.stderr,/--out fixtures already exists/);
+ assert.doesNotMatch(r.stderr,/\n\s+at |EEXIST/);
 });

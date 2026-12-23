@@ -1,6 +1,6 @@
 // Real-browser checks of both pages: an installed Edge or Chrome, or Playwright's Firefox or WebKit, through playwright-core.
 // Run: npm run build && npm run test:browser   (BROWSER=chrome|firefox|webkit instead of Edge)
-// Firefox and WebKit screenshots go to evidence/screens/firefox/ and evidence/screens/webkit/. Playwright cannot emulate
+// Screenshots go to test-screens/ (git-ignored; Firefox and WebKit in subfolders). Playwright cannot emulate
 // a phone in Firefox, so its phone size is a 390x760 window with mouse clicks.
 // The first page's real live run on testnet is in test-live.mjs (npm run test:live). Here Stellar testnet is cut off
 // or answered by an offline stand-in inside the browser, so no test here can send anything.
@@ -14,7 +14,7 @@ import {server} from './serve.mjs';
 
 const PORT=4180,URL_='http://127.0.0.1:'+PORT+'/';
 const BROWSER=process.env.BROWSER||'edge',ENGINE=BROWSER==='firefox'||BROWSER==='webkit'?BROWSER:'chromium';
-const SHOTS='evidence/screens/'+(ENGINE==='chromium'?'':ENGINE+'/');mkdirSync(SHOTS,{recursive:true});
+const SHOTS='test-screens/'+(ENGINE==='chromium'?'':ENGINE+'/');mkdirSync(SHOTS,{recursive:true});
 // WebKit, like Safari by default, leaves links out of the Tab order.
 const SKIPS_LINKS=ENGINE==='webkit';
 // In WebKit every Playwright screenshot makes the page log one CSP stylesheet refusal; it comes from the test tool,
@@ -111,6 +111,9 @@ const fits=page=>page.evaluate(()=>{
  return out;
 });
 const shot=(page,name)=>page.screenshot({path:SHOTS+'page1-'+name+'.png',caret:'initial'});
+// The recorded deposits (run 3), shown after a live run stopped.
+const RECORDED_H='Recorded on 19 December 2026';
+const RECORDED_SAY='The live run did not finish. These are two real deposits made earlier: 50 for A, 50 for B. Now make the mistake a real app could make: mix them up.';
 const stopped=page=>page.waitForFunction(()=>window.__libraLive?.phase==='stopped',null,{timeout:60000});
 const flight=page=>page.waitForTimeout(1500); // coins fly for 1.1 s (plus 160 ms for the second)
 
@@ -129,7 +132,7 @@ const fakeNetwork=(route,{friendbot})=>{
 test('first page opens on the approved design\'s question, with no request beyond its own files',async()=>{
  const {page,problems,requests}=await open(DESKTOP);
  assert.deepEqual(await screen(page),{h:'Did everyone get their own money?',
-  say:'On Stellar, one contract can give every customer their own deposit address. Libra proves each deposit reached the right person.',progress:'',
+  say:'For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra checks who each deposit was sent to.',progress:'',
   go:'Send two test deposits',busy:'false',r1:'Waiting',r1s:'',r2:'Waiting',r2s:'',status:'WAITING',label:'No deposits yet. Made-up customers.',proof:false});
  assert.equal(await text(page,'header a'),'Check your own deposits');
  assert.equal(await page.locator('header a').getAttribute('href'),'wallet.html');
@@ -163,11 +166,13 @@ for(const [name,viewport,extra] of SIZES){
   assert.deepEqual(await fits(page),[],'stopped');
   await shot(page,name+'-3-stopped');
 
-  // the recorded deposits: both coins drop, and the checker's result is shown
+  // the recorded deposits: both coins drop, and the checker's result is shown. The words say they are recorded, with
+  // their date, that the live run did not finish and that these are real deposits made earlier, never "Both deposits arrived".
   await press(page,'#go',phone);await flight(page);
   s=await screen(page);
-  assert.deepEqual(s,{h:'50 for A. 50 for B.',say:'Both deposits arrived. Now make the mistake a real app could make: mix up the two customers.',progress:'',go:'Mix them up',busy:'false',
+  assert.deepEqual(s,{h:RECORDED_H,say:RECORDED_SAY,progress:'',go:'Mix them up',busy:'false',
    r1:'✓ Match',r1s:'ok',r2:'✓ Correct',r2s:'ok',status:'MATCH',label:'Recorded testnet deposits from 19 December 2026. Made-up customers.',proof:true});
+  assert.doesNotMatch(s.h+s.say,/arrived/);
   assert.deepEqual((await page.evaluate(()=>window.__libra)).status,'MATCH');
   let c=await coins(page);
   assert.deepEqual(c.map(x=>[x.shown,x.pan,x.tag]),[[true,'A',null],[true,'B',null]]);
@@ -205,7 +210,8 @@ for(const [name,viewport,extra] of SIZES){
   assert.deepEqual(await fits(page),[],'restored');
   await shot(page,name+'-8-put-right');
   await press(page,'#go',phone);
-  assert.equal((await screen(page)).go,'Mix them up','"Try it again" goes back to the deposits; nothing is sent');
+  s=await screen(page);
+  assert.deepEqual([s.h,s.say,s.go],[RECORDED_H,RECORDED_SAY,'Mix them up'],'"Try it again" goes back to the recorded deposits; nothing is sent');
   assert.equal(cut.filter(x=>x.includes('sendTransaction')).length,0);
   assert.deepEqual(offline(problems),[]);
   await page.close();
@@ -344,8 +350,10 @@ for(const [name,viewport,extra] of SIZES){
   assert.deepEqual([s.h,s.say,s.go],['The live run stopped.','The testnet faucet refused, so nothing was sent.','Use the recorded deposits']);
   assert.deepEqual(await fits(page),[]);
   if(name==='mobile')await shot(page,'mobile-2-faucet-failed');
-  await press(page,'#go',name==='mobile');
-  assert.equal((await screen(page)).label,'Recorded testnet deposits from 19 December 2026. Made-up customers.');
+  await press(page,'#go',name==='mobile');await flight(page);
+  const r=await screen(page);
+  assert.deepEqual([r.h,r.say,r.label],[RECORDED_H,RECORDED_SAY,'Recorded testnet deposits from 19 December 2026. Made-up customers.']);
+  assert.deepEqual(await fits(page),[],'recorded');
   assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|502/.test(p)),[]);
   await page.close();
  });
@@ -614,6 +622,55 @@ test('page 2 starts with three short steps, then the result; tables, details and
  assert.equal(await deep.page.locator('#how').evaluate(d=>d.open),true,'an address naming a closed section opens it');
  assert.deepEqual([...problems,...deep.problems],[]);
  await deep.page.close();await page.close();
+});
+
+test('page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html');
+ assert.equal(await text(page,'#scan-help'),'Make this file with scan.mjs. See How to check your own deposits.');
+ assert.equal(await page.locator('#how').evaluate(d=>d.open),false);
+ await page.click('#scan-help a');
+ assert.equal(await page.locator('#how').evaluate(d=>d.open),true,'the link opens the instructions');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'how-h');
+ assert.deepEqual(problems,[]);
+ await page.close();
+});
+
+test('page 2 with a malformed address (#%) still loads the sample and shows its result',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html#%');
+ assert.equal(await status(page),'MATCH');
+ assert.deepEqual(problems,[]);
+ await page.close();
+});
+
+test('page 2 refuses a file over 2 MB before reading it',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html');
+ await page.evaluate(()=>{window.__read=0;const t=File.prototype.text;File.prototype.text=function(){window.__read++;return t.call(this);};});
+ await page.setInputFiles('#file-input',{name:'big.json',mimeType:'application/json',buffer:Buffer.alloc(2_000_001,32)});
+ await page.waitForFunction(()=>document.querySelector('#status').dataset.status==='INVALID EXPORT');
+ assert.match(await text(page,'#status'),/big\.json is 2000001 bytes; the limit is 2000000/);
+ assert.equal(await page.evaluate(()=>window.__read),0,'the file was not read');
+ assert.deepEqual(problems,[]);
+ await page.close();
+});
+
+test('npm start: a missing file or a bad address gets 404 and the server keeps running',async()=>{
+ const {spawn}=await import('node:child_process');
+ const port=4193,child=spawn(process.execPath,['start.mjs'],{env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
+ let err='',out='';child.stderr.on('data',d=>err+=d);
+ await new Promise((ok,no)=>{child.stdout.on('data',d=>{out+=d;if(out.includes('Libra on http'))ok();});child.once('exit',()=>no(new Error('server exited: '+err)));});
+ try{
+  const get=async p=>(await fetch('http://127.0.0.1:'+port+p)).status;
+  for(const p of ['/robots.txt','/missing.js','/%','/%E0%A4%A']){assert.equal(await get(p),404,p);}
+  assert.equal(await get('/'),200,'still running after the bad requests');
+  assert.equal(child.exitCode,null);assert.equal(err,'');
+ }finally{child.kill();}
+});
+
+test('the built site ships the Apache-2.0 licence texts of the bundled Stellar SDK and js-xdr',async()=>{
+ for(const f of ['stellar-sdk-LICENSE.txt','js-xdr-LICENSE.txt']){
+  assert.match(readFileSync('dist/licenses/'+f,'utf8'),/Apache License\s+Version 2\.0, January 2004/,f);
+  assert.equal((await fetch(URL_+'licenses/'+f)).status,200,f);
+ }
 });
 
 test('logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview',async()=>{

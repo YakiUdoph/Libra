@@ -72,8 +72,8 @@ function expectations({input:m,evidence:e,routes,envelopes}){
  return expected;
 }
 
-// Independent second source: signed envelopes from Horizon. Each hash is recomputed and must carry the
-// sender's signature; each deposit operation must agree with its RPC event on destination, routing ID and amount.
+// Independent second source: signed envelopes from Horizon. Each hash is recomputed from the envelope and the
+// source must be the run's sender; each deposit operation must agree with its RPC event on destination, routing ID and amount.
 function verifyEnvelopes(m,env,expected){
  need(Array.isArray(env?.transactions)&&env.transactions.length===3,'The signed envelopes for this run are missing.');
  need(env.transactions.every((t,i)=>t?.hash===m.hashes[i]),'The signed envelopes do not list the run\'s transactions in order.');

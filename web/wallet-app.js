@@ -165,7 +165,7 @@ function renderWalletTables(){
     scope.append(...pair('Receiving address',ident(s.receiving,'receiving address')),
       ...pair('Ledger range',s.fromLedger+'–'+s.toLedger+' (RPC held ledgers from '+s.retainedFrom+', latest '+s.latestLedger+')'),
       ...pair('Coverage',plural(s.pages,'RPC page','RPC pages')+' read in sequence, ending past ledger '+s.toLedger),
-      ...pair('Signed transactions',s.transactions+' checked: hash recomputed, sender signature verified, and destination, routing ID and amount agree with each event'));
+      ...pair('Signed transactions',s.transactions+' checked: hash recomputed from the signed envelope, and destination, routing ID and amount agree with each event'));
     if(state.evidenceSource!=='imported')scope.append(...pair('Recorded',sample().meta.note));
   }
 }
@@ -281,6 +281,7 @@ async function importFiles(files){
   };
   const read=[];
   for(const f of files){
+    if(f.size>WALLET_LIMITS.maxFileBytes)return fail(f.name+' is '+f.size+' bytes; the limit is '+WALLET_LIMITS.maxFileBytes+'.');
     const text=await f.text().catch(()=>null);
     if(text==null)return fail(f.name+' could not be read.');
     let x=null;try{x=JSON.parse(text);}catch{}
@@ -334,9 +335,9 @@ function init(){
   $('btn-import-scan').addEventListener('click',()=>$('file-input').click());
   $('file-input').addEventListener('change',e=>{importFiles([...e.target.files]);e.target.value='';});
   $('btn-export').addEventListener('click',exportCopy);
-  $('next-demo').querySelector('a').addEventListener('click',e=>{e.preventDefault();reveal($('how-h'));});
+  for(const a of [$('next-demo').querySelector('a'),$('scan-help').querySelector('a')])a.addEventListener('click',e=>{e.preventDefault();reveal($('how-h'));});
   // A link or address naming something inside a closed section opens that section first.
-  const fromHash=()=>{const t=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(t&&t.closest('details'))reveal(t);};
+  const fromHash=()=>{let t=null;try{t=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));}catch{}if(t&&t.closest('details'))reveal(t);};
   addEventListener('hashchange',fromHash);fromHash();
   restore(false);
 }
