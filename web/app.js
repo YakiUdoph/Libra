@@ -5,7 +5,7 @@
 // per-deposit verdict. "Mix them up" swaps the customers in a local copy of the credits, "Check with Libra" runs the
 // checker on that copy and "Put it right" restores the original. If sending fails or is uncertain, one sentence says
 // so and the main button offers the recorded deposits. A deposit is never sent again.
-import {check,serialize} from '../check.mjs';
+import {check,serialize} from '../src/check.mjs';
 import RUNS from './generated/runs.js';
 import {$,h,clone,plainXlm,xlm,copyText,announce,rowsByTitle,download,EXPLORER} from './ui.js';
 

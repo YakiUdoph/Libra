@@ -4,9 +4,9 @@
 // The run selector, file import, export and row editing for both live here. The first page keeps only the live demo.
 // Network: only "Find deposits", which sends the pasted address to Stellar testnet RPC and Horizon through reader.mjs
 // (the same reader as scan.mjs). The address is not put in the page address or stored. Imported files never leave the tab.
-import {serialize,check,parseJournalText,LIMITS} from '../check.mjs';
-import {checkWallet,showRouting,WALLET_LIMITS,deposits} from '../wallet.mjs';
-import {readScan,searchRange,receivingAddress,problemKind,READ_LIMITS} from '../reader.mjs';
+import {serialize,check,parseJournalText,LIMITS} from '../src/check.mjs';
+import {checkWallet,showRouting,WALLET_LIMITS,deposits} from '../src/wallet.mjs';
+import {readScan,searchRange,receivingAddress,problemKind,READ_LIMITS} from '../src/reader.mjs';
 import SAMPLES from './generated/wallets.js';
 import RUNS from './generated/runs.js';
 import {$,h,clone,announce,xlm,signed,stroops,ident,shortId,fullId,kv,download,setNext,checkBox,plural,rowsByTitle,SAY} from './ui.js';
@@ -304,7 +304,7 @@ async function importFiles(files){
     let x=null;try{x=JSON.parse(text);}catch{}
     read.push({f,text,x,k:kind(x)});
   }
-  // A two-customer run takes one credits file, checked by check.mjs exactly as `node trial.mjs` does.
+  // A two-customer run takes one credits file, checked by check.mjs exactly as `node tools/trial.mjs` does.
   if(isRun()&&read.length===1&&!['scan','envelopes','routes','both'].includes(read[0].k)){
     const {f,text}=read[0];
     if(f.size>LIMITS.maxFileBytes)return fail('The file is '+f.size+' bytes; the limit is '+LIMITS.maxFileBytes+' bytes.',[f.name]);
@@ -387,7 +387,7 @@ function starterList(){download('starter-customer-list.json',{receiving:state.fo
 function exportCopy(){
   if(isRun()){
     const name=run().meta.dir+'-working-copy.json';download(name,state.journal);
-    announce('Copy exported. Check it with node trial.mjs '+run().meta.dir+' '+name+' --text');
+    announce('Copy exported. Check it with node tools/trial.mjs '+run().meta.dir+' '+name+' --text');
   }else download('wallet-working-journal.json',state.journal);
 }
 

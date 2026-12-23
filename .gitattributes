@@ -1,2 +1,2 @@
-# Store every file byte-for-byte: evidence files are checksummed (evidence/fixtures.sha256).
+# Store every file byte-for-byte: recorded data is checksummed (docs/evidence/fixtures.sha256).
 * -text

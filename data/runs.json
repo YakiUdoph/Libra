@@ -1,0 +1,34 @@
+[
+  {
+    "id": "run3",
+    "folder": "data/runs/2026-12-19-run3",
+    "kind": "replay",
+    "title": "Run 3 · two equal 50 test XLM deposits",
+    "plain": "Two real 50 XLM deposits made on Stellar testnet on 19 December 2026.",
+    "note": "Recorded on Stellar testnet on 19 Dec 2026, ledgers 6335710–6335712. The evidence file was re-read from public testnet RPC by original transaction hash on 22 Dec 2026."
+  },
+  {
+    "id": "run1797956179834",
+    "folder": "data/runs/2026-12-22-fresh-run",
+    "kind": "fresh",
+    "title": "Fresh run · two equal 50 test XLM deposits (22 Dec 2026)",
+    "plain": "Two real 50 XLM deposits made on Stellar testnet on 22 December 2026.",
+    "note": "Fresh Stellar testnet run made with live.mjs on 22 Dec 2026, ledgers 6386507–6386509, from a disposable Friendbot account whose key was discarded. Evidence recorded with read.mjs and journal.py."
+  },
+  {
+    "id": "run1",
+    "folder": "data/runs/2026-12-19-run1",
+    "kind": "replay",
+    "title": "Run 1 · 17 and 83 test XLM deposits",
+    "plain": "Two real deposits of 17 and 83 XLM made on Stellar testnet on 19 December 2026.",
+    "note": "Recorded on Stellar testnet on 19 Dec 2026, ledgers 6332354–6332356. The evidence file was re-read from public testnet RPC by original transaction hash on 22 Dec 2026."
+  },
+  {
+    "id": "run2",
+    "folder": "data/runs/2026-12-19-run2",
+    "kind": "replay",
+    "title": "Run 2 · 17 and 83 test XLM deposits",
+    "plain": "Two real deposits of 17 and 83 XLM made on Stellar testnet on 19 December 2026.",
+    "note": "Recorded on Stellar testnet on 19 Dec 2026, ledgers 6332367–6332369. The evidence file was re-read from public testnet RPC by original transaction hash on 22 Dec 2026."
+  }
+]

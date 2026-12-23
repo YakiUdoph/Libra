@@ -99,14 +99,14 @@
     <summary><h2 id="how-h" tabindex="-1">How to check your own deposits</h2><span class="hint">File formats and commands</span></summary>
     <ol class="steps">
       <li>Scan your receiving address (G account or C contract) over a ledger range testnet RPC still holds (about the last 7 days):
-        <span class="cmd">node scan.mjs --address G... --from FIRST_LEDGER --to LAST_LEDGER --out scans/mine</span>
+        <span class="cmd">node tools/scan.mjs --address G... --from FIRST_LEDGER --to LAST_LEDGER --out scans/mine</span>
         Import <code>scan.json</code> and <code>envelopes.json</code> in step 1. Or paste the address in step 1 and press Find deposits: the page reads the same way.</li>
       <li>Write a customer list (route map):
         <span class="cmd">{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"},{"memoText":"bob-7","customer":"bob"}]}</span>
         <code>routingId</code> is a number (M or W address, or a numeric memo); <code>memoText</code> is a text memo. Number 123 and text "123" never match each other. Any number of customers, and several routes per customer.</li>
       <li>Export your customer credits as a JSON array of <code>{"hash","customer","units"}</code>, with <code>units</code> in stroops as a string. Add <code>"eventId"</code> when one transaction carries several deposits. Import the customer list and credits in step 2.</li>
       <li>Or check from a terminal:
-        <span class="cmd">node wallet-check.mjs scans/mine routes.json credits.json --text</span></li>
+        <span class="cmd">node tools/wallet-check.mjs scans/mine routes.json credits.json --text</span></li>
     </ol>
     <p>Works with W addresses, M addresses, numeric memos and text memos (UTF-8), as measured on testnet on 22 Dec 2026.
       Hash memos, return memos and text memos that are not valid UTF-8 are reported as unsupported. Deposits with no routing ID are reported. Native test XLM only. Files up to 2 MB, 10,000 rows and 10,000 routes.</p>
@@ -114,7 +114,7 @@
     <p>Choose the run in step 1, then import a JSON array where each entry has <code>hash</code> (the 64-character transaction hash your application recorded),
       <code>customer</code> (<code>"A"</code> or <code>"B"</code>) and <code>units</code> (whole stroops as a string; <code>"500000000"</code> is 50 XLM).
       Files up to 64,000 bytes and 200 rows. From a terminal:</p>
-    <span class="cmd">node trial.mjs run3 your-credits.json --text</span>
+    <span class="cmd">node tools/trial.mjs run3 your-credits.json --text</span>
   </details>
 </main>
 
