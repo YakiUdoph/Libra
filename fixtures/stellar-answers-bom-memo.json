@@ -1,0 +1,78 @@
+{
+ "note": "Raw answers from Stellar testnet RPC and Horizon, recorded 2026-12-23 for GBTNH2XSPKVCBAHZCB35FREY3RMWS27BJSEZC3CMLLB37QIX7X2KYHUD, ledgers 6399923-6399924. Replayed offline by the tests.",
+ "address": "GBTNH2XSPKVCBAHZCB35FREY3RMWS27BJSEZC3CMLLB37QIX7X2KYHUD",
+ "fromLedger": 6399923,
+ "toLedger": 6399924,
+ "rpc": {
+  "getNetwork": {
+   "friendbotUrl": "https://friendbot.stellar.org/",
+   "passphrase": "Test SDF Network ; September 2015",
+   "protocolVersion": 30
+  },
+  "getHealth": {
+   "status": "healthy",
+   "latestLedger": 6399924,
+   "latestLedgerCloseTime": "1798026963",
+   "oldestLedger": 6279702,
+   "oldestLedgerCloseTime": "1797422164",
+   "ledgerRetentionWindow": 120960
+  },
+  "getEvents:start": {
+   "events": [
+    {
+     "type": "contract",
+     "ledger": 6399923,
+     "ledgerClosedAt": "2026-12-23T10:54:33Z",
+     "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+     "id": "0027487459982008320-0000000000",
+     "operationIndex": 0,
+     "transactionIndex": 22,
+     "txHash": "5886e2ca15803056fb3971b4e9775c757c89c6ca1bb4cb9878db8fccec9b0916",
+     "topic": [
+      "AAAADwAAAAh0cmFuc2Zlcg==",
+      "AAAAEgAAAAAAAAAAIRvrqtH+PVuW3UZu5xBUQVU+SpN35i6ljJKwu6yvW+Y=",
+      "AAAAEgAAAAAAAAAAZtPq8nqqIID5EHfSxJjcWWlr4UyJkWxMWsO/wRf99Kw=",
+      "AAAADgAAAAZuYXRpdmUAAA=="
+     ],
+     "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAF9eEAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAACO+7v2JvYi03"
+    },
+    {
+     "type": "contract",
+     "ledger": 6399924,
+     "ledgerClosedAt": "2026-12-23T10:54:38Z",
+     "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+     "id": "0027487464276901888-0000000000",
+     "operationIndex": 0,
+     "transactionIndex": 4,
+     "txHash": "a750112f8b9cae10a7f8e80ba37660971d374331678e6838440a3c30c4982330",
+     "topic": [
+      "AAAADwAAAAh0cmFuc2Zlcg==",
+      "AAAAEgAAAAAAAAAAIRvrqtH+PVuW3UZu5xBUQVU+SpN35i6ljJKwu6yvW+Y=",
+      "AAAAEgAAAAAAAAAAZtPq8nqqIID5EHfSxJjcWWlr4UyJkWxMWsO/wRf99Kw=",
+      "AAAADgAAAAZuYXRpdmUAAA=="
+     ],
+     "value": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAC+vCAAAAADwAAAAt0b19tdXhlZF9pZAAAAAAOAAAABWJvYi03AAAA"
+    }
+   ],
+   "cursor": "0027487468571852799-4294967295",
+   "latestLedger": 6400661,
+   "oldestLedger": 6279702,
+   "latestLedgerCloseTime": "1798026963",
+   "oldestLedgerCloseTime": "1797422164"
+  }
+ },
+ "horizon": {
+  "5886e2ca15803056fb3971b4e9775c757c89c6ca1bb4cb9878db8fccec9b0916": {
+   "hash": "5886e2ca15803056fb3971b4e9775c757c89c6ca1bb4cb9878db8fccec9b0916",
+   "ledger": 6399923,
+   "successful": true,
+   "envelope_xdr": "AAAAAgAAAAAhG+uq0f49W5bdRm7nEFRBVT5Kk3fmLqWMkrC7rK9b5gAAA+gAYaevAAAAAQAAAAEAAAAAAAAAAAAAAABrK6jcAAAAAQAAAAjvu79ib2ItNwAAAAEAAAAAAAAAAQAAAABm0+ryeqoggPkQd9LEmNxZaWvhTImRbExaw7/BF/30rAAAAAAAAAAABfXhAAAAAAAAAAABrK9b5gAAAECMgDnzqCLRHVATTyFOm/MIOpF6I7gbI5LFUWupSB7YFOehqMgJym2Ux53Ba/AzmUdxDbGugW7DE7SkFaTbed4B"
+  },
+  "a750112f8b9cae10a7f8e80ba37660971d374331678e6838440a3c30c4982330": {
+   "hash": "a750112f8b9cae10a7f8e80ba37660971d374331678e6838440a3c30c4982330",
+   "ledger": 6399924,
+   "successful": true,
+   "envelope_xdr": "AAAAAgAAAAAhG+uq0f49W5bdRm7nEFRBVT5Kk3fmLqWMkrC7rK9b5gAAA+gAYaevAAAAAgAAAAEAAAAAAAAAAAAAAABrK6jiAAAAAQAAAAVib2ItNwAAAAAAAAEAAAAAAAAAAQAAAABm0+ryeqoggPkQd9LEmNxZaWvhTImRbExaw7/BF/30rAAAAAAAAAAAAvrwgAAAAAAAAAABrK9b5gAAAEAQ+LnT0t47ANEDbZjQsXBro4FUoubhJkgrH156rH0pKJw5lwz36uiX30U50AkYwoQkixx7MiM6QcT1pwmMcwIO"
+  }
+ }
+}

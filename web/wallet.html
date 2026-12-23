@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Libra · check your own deposits</title>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
@@ -17,19 +17,25 @@
 
 <main id="main">
   <h1>Check your own deposits</h1>
-  <p class="lead" id="problem">Libra checks every deposit against the customer it was credited to, not just the totals. Everything runs in this tab. Nothing is uploaded.</p>
-  <noscript><p class="card">Libra needs JavaScript to run the check in this tab. Nothing is sent over the network.</p></noscript>
+  <p class="lead" id="problem">Libra checks every deposit against the customer it was credited to, not just the totals. To find deposits, your address is sent to Stellar’s public test servers. Your customer list and credits never leave this browser.</p>
+  <noscript><p class="card">Libra needs JavaScript to run the check in this tab.</p></noscript>
 
   <ol class="get">
     <li class="card" aria-labelledby="s1-h">
       <h2 id="s1-h"><span class="num" aria-hidden="true">1</span>Get your deposits</h2>
-      <label for="sample-select" class="field-label">Deposits (read-only)</label>
+      <label for="address" class="field-label">Your Stellar receiving address</label>
+      <input type="text" id="address" class="address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="G…, C…, M… or W…">
+      <fieldset id="range" class="range"><legend class="sr-only">Search</legend>
+        <label><input type="radio" name="range" id="range-day" value="day" checked>Last 24 hours</label>
+        <label><input type="radio" name="range" id="range-six" value="six">Last 6 days</label>
+      </fieldset>
+      <div class="buttons find"><button type="button" id="btn-find">Find deposits</button></div>
+      <p id="find-status" class="note" role="status"></p>
+      <label for="sample-select" class="field-label or">Or use recorded deposits</label>
       <select id="sample-select"></select>
       <p id="evidence-label" class="label"></p>
       <p id="evidence-note" class="note"></p>
-      <div class="buttons more">
-        <button type="button" id="btn-import-scan">Import your scan…</button>
-      </div>
+      <p class="note import-small"><button type="button" id="btn-import-scan" class="small">Import your scan…</button></p>
       <p id="scan-help" class="note">Make this file with scan.mjs. See <a href="#how-h">How to check your own deposits</a>.</p>
     </li>
     <li class="card" aria-labelledby="s2-h">
@@ -40,6 +46,7 @@
         <button type="button" id="btn-import">Import customer list and credits…</button>
         <button type="button" id="btn-export">Export these credits</button>
       </div>
+      <p id="starter" class="note" hidden>No list yet? <button type="button" id="btn-starter" class="small">Download a starter customer list</button> with the IDs found. Fill in each name.</p>
       <input type="file" id="file-input" accept=".json,application/json" multiple hidden>
       <p class="note" id="import-note"></p>
     </li>
@@ -92,8 +99,8 @@
     <summary><h2 id="how-h" tabindex="-1">How to check your own deposits</h2><span class="hint">File formats and commands</span></summary>
     <ol class="steps">
       <li>Scan your receiving address (G account or C contract) over a ledger range testnet RPC still holds (about the last 7 days):
-        <span class="cmd">node scan.mjs --address G... --from 6386797 --to 6386824 --out scans/mine</span>
-        Import <code>scan.json</code> and <code>envelopes.json</code> in step 1.</li>
+        <span class="cmd">node scan.mjs --address G... --from FIRST_LEDGER --to LAST_LEDGER --out scans/mine</span>
+        Import <code>scan.json</code> and <code>envelopes.json</code> in step 1. Or paste the address in step 1 and press Find deposits: the page reads the same way.</li>
       <li>Write a customer list (route map):
         <span class="cmd">{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"},{"memoText":"bob-7","customer":"bob"}]}</span>
         <code>routingId</code> is a number (M or W address, or a numeric memo); <code>memoText</code> is a text memo. Number 123 and text "123" never match each other. Any number of customers, and several routes per customer.</li>

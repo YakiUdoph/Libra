@@ -7,7 +7,7 @@
 // so and the main button offers the recorded deposits. A deposit is never sent again.
 import {check,serialize} from '../check.mjs';
 import RUNS from './generated/runs.js';
-import {$,h,clone,plainXlm,xlm,copyText,announce,rowsByTitle,EXPLORER} from './ui.js';
+import {$,h,clone,plainXlm,xlm,copyText,announce,rowsByTitle,download,EXPLORER} from './ui.js';
 
 const t0=performance.now();
 const RECORDED=RUNS.find(r=>r.meta.kind==='replay');
@@ -85,7 +85,7 @@ function progressText(){
 function words(){
  const r=S.phase==='swap'?S.pending:S.result;
  switch(S.phase){
-  case 'start':return ['Did everyone get their own money?','For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra checks who each deposit was sent to.','Send two test deposits'];
+  case 'start':return ['Did everyone get their own money?','For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra catches that.','Send two test deposits'];
   case 'busy':return ['Sending '+amount('A')+' to each customer','Two deposits are on their way to two different addresses.','Sending…'];
   case 'stopped':return ['The live run stopped.',S.live.stop.message,'Use the recorded deposits'];
   case 'sent':if(S.source==='recorded')return ['Recorded on '+longDate(r.receipts.at(-1).timestamp),S.why+' These are two real deposits made earlier: '+amount('A')+' for A, '+amount('B')+' for B. Now make the mistake a real app could make: mix them up.','Mix them up'];
@@ -161,8 +161,18 @@ function proofOfRun(){
   h('div',{class:'rec'},h('h3',{},'One contract for both addresses'),h('dl',{},
    ...idRow('Contract','the receiving contract',run.input.pool),
    ...idRow('Contract set-up','the contract set-up transaction',run.input.hashes[0],{tx:true}),
-   ...idRow('Sent from','the throwaway sending account',run.input.sender))),
+   ...idRow('Sent from','the throwaway sending account',run.input.sender)),
+   h('p',{},h('button',{type:'button',id:'btn-download-run',class:'link',onclick:downloadRun},'Download customer list and credits'),
+    ' To check this run from a fresh read of Stellar: on Check your own deposits, paste the contract, press Find deposits, then import this file.')),
   h('div',{class:'rec'},h('h3',{},'Libra’s check, in this tab'),h('p',{},verdict),sum?h('p',{},sum):null,h('p',{},run.meta.note))];
+}
+// The run's customer list (route map) and its credits exactly as they stand now, including a mix-up, in one file that
+// "Check your own deposits" imports after finding the run's deposits by its contract.
+function downloadRun(){
+ const run=S.run;
+ download('libra-'+run.meta.dir+'-customers-and-credits.json',{format:'libra-customers-and-credits/1',receiving:run.input.pool,
+  routes:run.routes.map(r=>({routingId:r.id,customer:r.customer})),credits:S.journal.map(({hash,customer,units})=>({hash,customer,units}))});
+ announce('Downloaded the customer list and credits'+(S.journal.some((x,i)=>x.customer!==run.journal[i]?.customer)?', mixed up as they are now.':'.'));
 }
 const STEP_NAME={network:'reaching Stellar testnet',account:'making the throwaway account',deploy:'setting up the contract',A:'sending deposit A',B:'sending deposit B',read:'reading the deposits back'};
 function proofOfStop(){

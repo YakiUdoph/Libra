@@ -184,3 +184,41 @@
 2026-12-23T11:44:34.288Z full desktop edge PASS in 42s · steps after Send: network 1.1s, account 9.0s, deploy 18.8s, A 24.1s, B 33.5s, read 36.5s · MATCH, coin A shown on its confirmation, swapped MISMATCH (2 are wrong, balances match), restored MATCH · hashes set-up 3e5b40f3e58116652d718f7a24f0c0349b504690d3d183efaf219217b3d048f9 A e989b9c13656e8136a6dfb23f3c6519f9aba7f6a349d6120998a4ea050c78462 B d59ef25531370e7777833c9a01208cb477abb28df17fa781ab793ac0a1e29ee7 · network: no failed requests
 # Note (added by hand, 23 Dec 2026 UTC): the 11:44 Edge desktop run above is on the build that names recorded deposits
 #   as recorded (with their date) and has the new opening text. PASS, no failed requests.
+2026-12-23T12:20:57.567Z step5 desktop edge FAIL in 52s · test failure: The input did not match the regular expression /^2 deposits found in the last 24 hours/. Input:
+
+'Stellar’s answers did not agree with each other, so Libra cannot use them. Try again in a minute.'
+ · hashes set-up 871086298f9239ecbd1563718f133069c1aa1f32ce496e9f101365f481e1d778 A 144c6b54a19a259c6176fa4159252c9bd81cd0c3e1d36fbf201016e7d8e75c60 B eb3872d5800c1b60a20c08139b33d71d9d772c9135daacc350953380d977bad8 · network: no failed requests
+2026-12-23T12:41:04.321Z step5 day desktop edge FAIL in 36s · Find deposits took 3.6s · test failure: scan.mjs and the page read the same scan
++ actual - expected
+... Skipped lines
+
+  {
+    complete: true,
+    error: null,
+    events: [
+      {
+...
+        count: 2,
++       cursor: '0027492948950122495-4294967295',
+-       cursor: '0027492944655155199-4294967295',
+        kept: 2,
+        request: {
+          cursor: '0027461677293240319-4294967295'
+        }
+      }
+ · hashes set-up d1a514214223db49229fd8382b7abdadd86fd3b8914f6b0c3594a010827a419b A 6975e0bae22d528c29d1dbee4effa4d421d02253a7fbaab5f1bdedc232af2107 B ee54ddc6fa5a81f75aa05e58aaf0b930e36598cd0169990ee1e50089ed159243 · network: no failed requests
+2026-12-23T12:42:12.729Z step5 day desktop edge PASS in 38s · Find deposits took 3.6s · run MATCH; page 2 found 2 deposits in the last 24 hours to undefined (ledgers 6383934–6401213, 2 RPC pages, 0/2 events); downloaded credits MATCH; mixed-up credits MISMATCH (2 wrong, balances match); scan.mjs scan identical to the page's (scan.mjs took 4.4s) · hashes set-up 232b9a9424e2fd29f4a5269ae01f6ea76ff4b6619edecf6905ca630b083c0678 A 3b2b8d29da603384fd4f60237c1d3314d207dca47c5689f470bcf4cddde0770b B 8be0cc7aa3866ded417930af9788260f9a92694d7911febf1511261413273235 · network: no failed requests
+2026-12-23T12:43:27.209Z step5 six desktop edge FAIL in 63s · Find deposits took 36.0s · test failure: Expected values to be strictly equal:
++ actual - expected
+
++ 'Stellar testnet did not answer. Try again in a minute.'
+- '2 deposits found in the last 6 days, to CD5U4Z…FOQUK7.'
+ · hashes set-up 8795c81c3cd32bb78f18547083bb10bc3c320962ae1687cd674fd89b358a7e17 A 692460ae789ab8c6286f6cdc9e4b443297ce7e0636dc45b52b0ca6993052c5bc B fdcb51f87874c24b4693c71701d8238a750b9c82f40efc0783dc1edafc9f8590 · network: no failed requests
+2026-12-23T12:55:32.647Z step5 six desktop edge PASS in 459s · Find deposits took 159.3s · run MATCH; page 2 found 2 deposits in the last 6 days to CA7ZEVVAS2PQYUVZPR47O72CUBAHOQRQ6PN4C2DP3JSTKDXJQK3IGSZW (ledgers 6297609–6401288, 11 RPC pages, 0/0/0/0/0/0/0/0/0/0/2 events); downloaded credits MATCH; mixed-up credits MISMATCH (2 wrong, balances match); scan.mjs scan identical to the page's (scan.mjs took 271.2s) · hashes set-up 61dc128b11007d054cf6ac106d2de334f6a88e4cff0da35efffc1b967b58a4c3 A 6f4276a4f2bb32c5e3fe095abba33387cdbd77a4ab8c85e1fd5766107965bd58 B 559d031ac7f13d31a42f79f16660f3be229cc211bc0644cf2cd4061a998fbc49 · network: no failed requests
+# Note (added by hand, 23 Dec 2026 UTC): the 12:20 step-5 FAIL was the checker refusing RPC's short end-of-scan pages
+#   (RPC reads about 10,000 ledgers per request); the page rule was changed for them. At 12:41 the page passed but the
+#   test compared the last page's end marker, which is one ledger later when scan.mjs reads a few seconds after the
+#   page; the test now requires both markers to reach the range end. At 12:43 the 6-day search stopped after RPC's
+#   10-second time limit hit all 3 tries of one request; the reader now tries that answer up to 8 times. The 12:55
+#   (6 days) run is on that code and passed; the 13:06 run below (24 hours) is on the final code and passed.
+2026-12-23T13:06:51.401Z step5 day desktop edge PASS in 40s · Find deposits took 3.7s · run MATCH; page 2 found 2 deposits in the last 24 hours to CDM5VBENWK56EFUTMH7NL7U3CZPY3ZGCJ5IRONXDEOTZOWRHR5DKK7JP (ledgers 6384229–6401508, 2 RPC pages, 0/2 events); downloaded credits MATCH; mixed-up credits MISMATCH (2 wrong, balances match); scan.mjs scan identical to the page's (scan.mjs took 4.8s) · hashes set-up f131b72a656642465024a2dbd5f96576ce7ebe7d6563a02d458b881ca909a5ca A 86a5590557efd9e92f8897e08c38aa4e208ef63b2c775f3501b9c3f6af384783 B ee8ea6481bf543e539917e52102a9ceb89e79114b18677546638bd1c946c1811 · network: no failed requests

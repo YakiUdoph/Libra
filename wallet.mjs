@@ -59,7 +59,8 @@ function validReceiving(a){
 }
 
 // ---------- evidence: completeness of the scan, then every event against its signed envelope ----------
-function deposits(scan,envelopes){
+// Exported for "Find deposits" on wallet.html, which lists the routing IDs it finds exactly as the checker reads them.
+export function deposits(scan,envelopes){
  need(scan&&typeof scan==='object'&&scan.format==='libra-wallet-scan/1','The scan file is missing or is not a Libra wallet scan.');
  need(scan.network===network,'The scan comes from a network other than Stellar testnet.');
  need(scan.token===token,'The scan covers an asset other than native test XLM.');
@@ -91,12 +92,23 @@ function deposits(scan,envelopes){
  need(Array.isArray(scan.events)&&scan.events.length===kept,'The number of saved events ('+(scan.events?.length)+') differs from the page records ('+kept+').');
  // Page chain: the first request starts at the range start; each later request continues from the previous
  // page's cursor; a full page's cursor is its own last event (observed RPC behavior, 22 Dec 2026).
+ // RPC reads at most about 10,000 ledgers per request, then returns a short (often empty) page whose cursor is
+ // an end-of-scan marker for the last ledger it read (observed 23 Dec 2026). Such a page may stand before the
+ // last page only if its marker is valid, none of its events come after the marker, the marker moves forward
+ // from the previous page and stays before the end of the range, and the next page continues from exactly that
+ // marker with events that all come after it.
  need(scan.pages[0].request?.startLedger===from,'The first page did not start at ledger '+from+'.');
  let at=0;
  for(const [i,p] of scan.pages.entries()){
   if(i>0)need(p.request?.cursor===scan.pages[i-1].cursor,'Page '+(i+1)+' does not continue from page '+i+'; some pages are missing.');
   const evs=scan.events.slice(at,at+p.kept);at+=p.kept;
-  if(i<scan.pages.length-1)need(p.count===scan.pageLimit&&evs.at(-1)?.id===p.cursor,'Page '+(i+1)+' ended before the page size without being the last page, or its cursor is not its last event.');
+  if(i===scan.pages.length-1)continue;
+  if(p.count===scan.pageLimit&&evs.at(-1)?.id===p.cursor)continue;
+  const c=parseCursor(p.cursor),prev=i>0?parseCursor(scan.pages[i-1].cursor):null,next=scan.pages[i+1];
+  const nextEvs=scan.events.slice(at,at+next.kept);
+  need(c&&c.endOfScan&&evs.every(e=>e?.ledger<=c.ledger)&&(i===0?c.ledger>=from:!!prev&&c.ledger>prev.ledger)&&c.ledger<to
+   &&next.request?.cursor===p.cursor&&nextEvs.every(e=>e?.ledger>c.ledger),
+   'Page '+(i+1)+' ended before the page size without being the last page, and its cursor is not a valid end-of-scan marker that the next page continues from.');
  }
 
  const envByHash=new Map();

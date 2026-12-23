@@ -2,39 +2,44 @@
 > libra@0.1.0 test:browser
 > node --test --test-concurrency=1 test-browser.mjs
 
-✔ first page opens on the approved design's question, with no request beyond its own files (5120.688ms)
-✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (12254.1024ms)
-✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (8449.3644ms)
-✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6790.2533ms)
-✔ first page by keyboard only: the one main button, then See the proof; visible focus (8711.1872ms)
-✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6189.5687ms)
-✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (716.0076ms)
-✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (2878.0195ms)
-✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (3228.5659ms)
-✔ opens directly from disk with no server (1350.0091ms)
-✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (2519.2ms)
-✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (9488.7291ms)
-✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1095.0446ms)
-✔ page 2, 5-customer wallet scan: the swap works with no setup (2377.2902ms)
-✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1246.8599ms)
-✔ page 2: text-memo run shows number 123 and text "123" as different routes (952.8675ms)
-✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (1244.9798ms)
-✔ page 2 keyboard only: swap, check, restore, then the instructions (1140.9902ms)
-✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (3129.9775ms)
-✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (2745.2195ms)
-✔ page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens (891.8937ms)
-✔ page 2 with a malformed address (#%) still loads the sample and shows its result (887.7911ms)
-✔ page 2 refuses a file over 2 MB before reading it (1062.505ms)
-✔ npm start: a missing file or a bad address gets 404 and the server keeps running (203.9986ms)
-✔ the built site ships the Apache-2.0 licence texts of the bundled Stellar SDK and js-xdr (14.5687ms)
-✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (1961.6771ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (29416.4004ms)
-✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3604.5713ms)
-ℹ tests 28
+✔ first page opens on the approved design's question, with no request beyond its own files (3529.6426ms)
+✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (9379.7291ms)
+✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (7851.2576ms)
+✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (6079.2517ms)
+✔ first page by keyboard only: the one main button, then See the proof; visible focus (8454.6327ms)
+✔ the motion: coins drop and fly between pans; reduced motion moves them at once (5673.3149ms)
+✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (762.7295ms)
+✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (2314.4482ms)
+✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (3086.9088ms)
+✔ opens directly from disk with no server (820.6403ms)
+✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (1846.0387ms)
+✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (7726.2617ms)
+✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (1033.6081ms)
+✔ page 2, 5-customer wallet scan: the swap works with no setup (2840.7214ms)
+✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1293.1345ms)
+✔ page 2: text-memo run shows number 123 and text "123" as different routes (938.4694ms)
+✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (1462.6966ms)
+✔ page 2 keyboard only: swap, check, restore, then the instructions (1029.716ms)
+✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (3136.4617ms)
+✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (2387.8536ms)
+✔ page 2, step 1: a box for your receiving address, Find deposits, 24 hours or 6 days; importing a scan is a smaller second option (1977.574ms)
+✔ page 2: Find deposits reads Stellar testnet; the sample is cleared, nothing is checked yet, and a starter customer list has blank names (3028.4919ms)
+✔ page 2: one short message for each problem, and a failed or older search never shows as a result (23229.6989ms)
+✔ page 2: a search that RPC answers in windows (an empty short page, then the deposits) is found; only a real disagreement says so (892.8983ms)
+✔ step 5 offline: the run's customer list and credits from "See the proof"; page 2 finds the run's deposits: MATCH, and the mix-up is found (4093.5539ms)
+✔ page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens (719.7723ms)
+✔ page 2 with a malformed address (#%) still loads the sample and shows its result (678.5607ms)
+✔ page 2 refuses a file over 2 MB before reading it (740.7306ms)
+✔ npm start: a missing file or a bad address gets 404 and the server keeps running (132.6752ms)
+✔ the built site ships the Apache-2.0 licence texts of the bundled Stellar SDK and js-xdr (10.5947ms)
+✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (1136.8658ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (27279.2978ms)
+✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3618.8155ms)
+ℹ tests 33
 ℹ suites 0
-ℹ pass 28
+ℹ pass 33
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 120814.8792
+ℹ duration_ms 140205.7268

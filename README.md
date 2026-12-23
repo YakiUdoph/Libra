@@ -65,7 +65,11 @@ The first page is one screen, with no scrolling at 1270×731 or on a 390×760 ph
 
 If sending fails or the result is uncertain, the page says what happened in one sentence, and the main button becomes **Use the recorded deposits**: run 3, two real 50 XLM deposits recorded on 19 December 2026. The headline then says when they were recorded ("Recorded on 19 December 2026"), and the text says the live run did not finish (or could not be confirmed) and that these are two real deposits made earlier. Steps 2–4 work the same on them, with no network. A deposit is never sent again, and after a failure the page never offers Send again; reload to start over. The panel under **See the proof** shows the step, the error, the time, and any transaction that was sent. Opening the page loads only its own files from the site that serves it; it contacts Stellar testnet only after **Send two test deposits** is pressed. Opening `dist/index.html` from disk shows the page; the live send has not been tested from disk.
 
-**Check your own deposits** (top right, `wallet.html`) starts with three short steps: **1 Get your deposits** (choose recorded deposits: the 5-customer, text-memo and pool wallet scans, or the demo's two-customer runs 1–3 and the fresh run; or import your own scan), **2 Add your customer list and credits** (import or export them), **3 Press Check**. The result comes next. The long tables (credits you can edit, every deposit, balances), how the deposits were read, and the file formats and commands are in closed sections below it.
+**Check your own deposits** (top right, `wallet.html`) starts with three short steps: **1 Get your deposits** (paste your Stellar receiving address and press **Find deposits** to read the last 24 hours, or the last 6 days, from Stellar testnet; or choose recorded deposits: the 5-customer, text-memo and pool wallet scans, or the demo's two-customer runs 1–3 and the fresh run; or, as a smaller option, import a scan), **2 Add your customer list and credits** (import or export them), **3 Press Check**. The result comes next. The long tables (credits you can edit, every deposit, balances), how the deposits were read, and the file formats and commands are in closed sections below it.
+
+**Find deposits** accepts a G account or C contract; for an M or W address it searches the account or contract inside. It needs no wallet connection and no key. It reads every RPC page and every signed transaction from Horizon through `reader.mjs`, the same reader `scan.mjs` uses, so both give the same scan. When deposits are found, the sample customers, credits and result are cleared, and the page says how many were found and "Not checked yet. Add your customer list and credits." A starter customer list holds the routing IDs found, with blank names to fill in. Libra never makes credits from the blockchain: that would compare Stellar with itself. Each problem gets one short message (not a Stellar address, no deposits found, Stellar not reachable, more than 500 deposits, Stellar no longer keeps that time, a deposit of a kind Libra cannot check yet, Libra could not confirm it read every deposit). "Stellar's answers did not agree" is kept for a real contradiction, such as a signed transaction from Horizon that does not match the RPC event. A failed or older search never replaces what is shown. The choice is 6 days, not 7: testnet RPC keeps 120,960 ledgers (7 days), so a full week sits on the edge of what it keeps. If RPC keeps less than 6 days, the page searches what it has and says how many hours that covers. On 23 Dec 2026 the 24-hour search took 3.6 seconds and the 6-day search 159 seconds: testnet RPC reads about 10,000 ledgers per request and often stops a request of older ledgers at its 10-second limit, so the reader tries such a request up to 8 times. If RPC still refuses, the page says Stellar was too busy.
+
+To check a first-page run from a fresh read of Stellar: open **See the proof** and press **Download customer list and credits** (the file holds the credits exactly as they stand, including a mix-up). On **Check your own deposits**, paste the run's contract, press **Find deposits**, then import the file. The correct credits give MATCH; mixed-up ones give 2 wrong credits with every balance matching.
 
 Amounts are shown plainly ("50 XLM"), with every digit an amount needs ("50.0000001 XLM") and no rounding. The look follows [UI_STYLE.md](UI_STYLE.md), which describes the approved design: a sun-green page, dark olive ink, paper cards, the Gabarito typeface, one dark main button, and the scale's motion (off with reduced motion).
 
@@ -90,7 +94,7 @@ node scan.mjs --address G...or...C... --from FIRST_LEDGER --to LAST_LEDGER --out
 node wallet-check.mjs scans/mine routes.json journal.json --text
 ```
 
-Or open **wallet.html**: import `scan.json` and `envelopes.json` in step 1 (**Import your scan…**), and the route map and credits in step 2 (**Import customer list and credits…**). They are read in the tab and never uploaded.
+Or open **wallet.html**: paste your receiving address in step 1 and press **Find deposits** (or import `scan.json` and `envelopes.json` with **Import your scan…**), then import the route map and credits in step 2 (**Import customer list and credits…**). To find deposits, your address is sent to Stellar's public test servers; your customer list and credits never leave the browser.
 
 - **Route map:** `{"receiving":"G...","routes":[{"routingId":"1001","customer":"alice"},{"memoText":"bob-7","customer":"bob"}]}`. Each route has exactly one of `routingId` (a u64 decimal string: M address, W address or MemoID) or `memoText` (1–28 bytes, matched exactly: no trimming, no case folding). Any number of customers, several routes per customer.
 - **Journal:** `[{"hash":"…","customer":"alice","units":"250000000"}]`, with `units` in stroops as a string. Add `"eventId":"0027431187320451073-0000000000"` when one transaction carries several deposits; without it those rows are reported as ambiguous.
@@ -100,7 +104,8 @@ Or open **wallet.html**: import `scan.json` and `envelopes.json` in step 1 (**Im
 - **Testnet and native test XLM only.** Not mainnet, not other assets.
 - **Routing:** W, M, MemoID and UTF-8 MemoText. MemoHash, MemoReturn and non-UTF-8 text memos are reported as unsupported. A Soroban transaction cannot carry a memo, so a contract transfer to a plain G or C address has no routing ID and is reported.
 - **Operations:** direct contract `transfer`, classic `payment` and `createAccount`. Path payments, claimable balances, account merges, transfers from inside other contracts and fee-bump envelopes have not been tested live; anything that cannot be verified makes the result INCONCLUSIVE. One path payment to the receiving address makes the whole scanned range INCONCLUSIVE, not just that deposit, and anyone can send one.
-- **History:** one receiving address per scan, up to 200,000 ledgers, and only within RPC retention (about 7 days).
+- **History:** one receiving address per scan, and only within RPC retention (about 7 days). RPC reads at most about 10,000 ledgers per request, so a longer range comes back as several pages, some short or empty, each ending with an end-of-scan marker that the next page continues from. Tested live on 23 Dec 2026: the 24-hour (17,280 ledgers) and 6-day (103,680 ledgers) searches on the page, and a 25,061-ledger `scan.mjs` scan that RPC answered in three pages. The checker accepts files of up to 200,000 ledgers, but no range longer than 6 days has been tested.
+- **Busy addresses:** a scan (on the page or with `scan.mjs`) stops after 500 deposits and says so; scan a shorter range.
 - **Size:** up to 2 MB per file, 10,000 journal rows and 10,000 routes (wallet mode); 64,000 bytes and 200 rows (judge-demo journal).
 - **Trust:** a saved scan and route map are trusted snapshots. Offline replay checks them for internal consistency and against the signed envelopes, but cannot prove the route map is the one your system uses. A signed envelope shows what was signed, not that it reached the ledger: if `scan.json` and `envelopes.json` are edited together (a deposit added or removed in both), the offline check can still say MATCH. Rescan from RPC to rule that out.
 - **Not yet shown:** no real external business ledger has been tested, and no independent wallet team has run Libra. Each live run uses 2 W addresses, the most customers in one recorded run is 5, and nothing has been measured at scale or on mainnet.
@@ -204,7 +209,7 @@ npm run ci   # all suites below, then build
 | `npm run test:findings` | Row findings, route-map binding, limits, CLI/engine parity, evidence checksums, signed-envelope tampering |
 | `npm run test:wallet` | Real wallet scans, swaps, event-ID matching, unrouted deposits, missing pages, number 123 vs text "123" |
 | `npm run test:browser` | Both pages in a real browser with testnet cut off: every step, every result equal to the checker's, failure paths, keyboard, motion, fit at 1270×731 and 390×760, accessibility. `BROWSER=chrome`, `firefox` or `webkit` |
-| `npm run test:live` | Not in CI: real testnet runs on desktop and phone size, and the uncertain path (never resent) |
+| `npm run test:live` | Not in CI: real testnet runs on desktop and phone size, and the uncertain path (never resent). `LIVE_STEP5=day` or `six`: one run checked again on page 2 after Find deposits over the last 24 hours or 6 days, correct and mixed up, and read again by `scan.mjs` |
 
 Every suite passes. The full descriptions, counts per browser, live run totals and failures are in [evidence/RESULTS.md](evidence/RESULTS.md). Evidence logs and screenshots are in [evidence/](evidence/).
 
@@ -239,9 +244,9 @@ How the parts fit together, how a deposit is checked and the known limits: [ARCH
 | `fixtures/` | Labeled synthetic or deliberately edited journals, regenerated by `fixtures/make.mjs` and `fixtures/make-wallet.mjs`; `multisig-envelope.json` is a real testnet envelope from Horizon |
 | `envelope.mjs` | Signed-envelope verification shared by both checkers |
 | `wallet.mjs`, `wallet-check.mjs`, `web/wallet.html` | Wallet check engine, its CLI and its browser page |
-| `scan.mjs` | Network: reads every RPC page for one receiving address and ledger range, plus Horizon envelopes |
+| `reader.mjs`, `scan.mjs` | Network, read-only: reads every RPC page for one receiving address and ledger range, plus Horizon envelopes. `reader.mjs` does the reading for both `scan.mjs` and Find deposits on wallet.html |
 | `envelopes.mjs` | Network: saves or rechecks a recorded run's signed envelopes from Horizon |
-| `wallets/`, `scans/` | Wallet runs (plan, routes, synthetic application journal, scans) and real probe/expired scans. `wallets.json` lists the samples shown in wallet.html |
+| `wallets/`, `scans/` | Wallet runs (plan, routes, synthetic application journal, scans) and real probe/expired scans. `scans/long-range` is a real 25,061-ledger scan that RPC answered in three pages (one empty, one short), used to test the page rule. `wallets.json` lists the samples shown in wallet.html |
 | `experiments/` | Testnet experiments that submit transactions: routing probe, the 5-customer wallet run and the text-memo run. Never bundled |
 | `live.mjs`, `read.mjs`, `journal.py`, `recover.mjs` | Network scripts: fresh testnet run, RPC evidence reader, independent Horizon journal, recovery of inputs by original hash |
 | `comparison_sql.py` | Plain SQLite baseline showing the same swap is caught when you already hold the right mapping |
@@ -269,7 +274,9 @@ python -m venv .venv
 
 ### Check a live run you just made
 
-After a live run on the first page, open **See the proof** and copy the contract (`C...`), the ledgers ("ledgers X–Y") and the two transaction hashes. Then:
+In the browser: open **See the proof**, press **Download customer list and credits**, then on **Check your own deposits** paste the contract, press **Find deposits** and import the file.
+
+From a terminal: open **See the proof** and copy the contract (`C...`), the ledgers ("ledgers X–Y") and the two transaction hashes. Then:
 
 ```sh
 node scan.mjs --address CONTRACT --from FIRST_LEDGER --to LAST_LEDGER --out scans/my-live-run
@@ -308,7 +315,7 @@ To show a run in the browser, add an entry to `runs.json` with `"kind":"fresh"` 
 
 ## Privacy and safety
 
-- The first page's Content-Security-Policy allows connections only to Stellar testnet RPC, Horizon testnet and Friendbot, and only "Send two test deposits" uses them. The tests assert that opening the page makes no request beyond its own files. The wallet page keeps `connect-src 'none'`. Imported journals are read with the File API in the tab and are never uploaded. There is no telemetry.
+- The first page's Content-Security-Policy allows connections only to Stellar testnet RPC, Horizon testnet and Friendbot, and only "Send two test deposits" uses them. The tests assert that opening the page makes no request beyond its own files. The wallet page allows connections only to Stellar testnet RPC and Horizon, used only by **Find deposits**: to find deposits, the address is sent to Stellar's public test servers. It is not put in the page address and not stored. Customer lists and credits are read with the File API in the tab and never leave the browser. There is no telemetry.
 - The live demo's signing key is made in the tab, kept in memory for the run only, and never stored, logged or sent. It controls only a throwaway testnet account holding Friendbot test XLM.
 - Imported text is rendered with `textContent` only.
 - All customers are synthetic. All funds are valueless testnet XLM. No secret is stored.

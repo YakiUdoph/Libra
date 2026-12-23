@@ -166,3 +166,10 @@ code{font:inherit;font-weight:800}
  .kv dd,.facts dd{margin-bottom:.6rem}
  .tool .steps-bar button{flex:1 1 auto}
 }
+.get .address{width:100%}
+.range{border:0;padding:0;margin:.7rem 0 0;display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;font-weight:700}
+.range label{display:inline-flex;align-items:center;gap:.45rem;min-height:32px;cursor:pointer}
+.range input{width:1.15rem;height:1.15rem;accent-color:var(--ink);margin:0}
+.get .buttons.find{margin-top:.9rem}
+.get .field-label.or{margin-top:1.4rem}
+.get .import-small{margin-top:1rem}

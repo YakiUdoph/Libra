@@ -60,7 +60,7 @@ Never show a result by colour alone: there is always a word and a ✓ or ✕. Te
 ## Page 2: check your own deposits
 
 - The same colours, typeface, buttons, links and footer bar.
-- It starts with three numbered steps in paper cards: **1 Get your deposits** (the selector, or import a scan), **2 Add your customer list and credits** (import or export), **3 Press Check** (the step bar). Then the two results, using the first page's result cards, and what needs attention.
+- It starts with three numbered steps in paper cards: **1 Get your deposits** (a box for the receiving address, Last 24 hours or Last 6 days, and Find deposits; or the selector of recorded deposits; importing a scan is a smaller underlined link), **2 Add your customer list and credits** (import or export), **3 Press Check** (the step bar). Then the two results, using the first page's result cards, and what needs attention.
 - Long tables (editable credits, every deposit, balances), how the deposits were read, and file formats and commands are in closed sections, marked + and − and opened with a click, Enter or Space. A link or address that names something inside a closed section opens it.
 - No full stop after a code box.
 

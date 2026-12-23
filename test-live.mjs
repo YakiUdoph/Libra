@@ -3,12 +3,17 @@
 // Run: npm run test:live
 //   BROWSER=chrome|firefox|webkit  another browser (default Edge)      LIVE_URL=...  test another static server
 //   LIVE_SOAK=20 LIVE_PAUSE=20     only the soak: N full runs in a row, a pause in seconds between them, every third on a phone size
+//   LIVE_STEP5=day|six             only step 5: a full run, its customer list and credits downloaded from "See the proof"
+//                                  (correct, then mixed up), checked on page 2 after Find deposits over the last 24 hours
+//                                  (day) or the last 6 days (six); scan.mjs must read the same scan. The search time is logged.
 // Every run, passed or not, appends one line to evidence/live-browser-runs.txt: the time, the browser and size, each
 // step's time after Send, the public transaction hashes, and for a stop the exact step, phase, error and time, plus
 // every failed or error-status request to the Stellar hosts. No key ever leaves the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {appendFileSync,mkdirSync} from 'node:fs';
+import {appendFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {parseCursor} from './wallet.mjs';
 import {chromium,firefox,webkit} from 'playwright-core';
 import {server} from './serve.mjs';
 
@@ -168,6 +173,64 @@ if(SOAK){
   }
   log(new Date().toISOString()+' soak summary '+BROWSER+': '+(SOAK-fails.length)+' of '+SOAK+' passed'+(fails.length?' · failures: '+fails.join(' | '):''));
   assert.deepEqual(fails,[]);
+ });
+}else if(process.env.LIVE_STEP5){
+ // Step 5 from start to finish: a real run on the first page, its customer list and credits downloaded from "See the proof"
+ // (once correct, once mixed up), then page 2 finds the run's deposits from a fresh read of Stellar testnet and checks
+ // both files. scan.mjs then reads the same ledgers; its scan must equal the page's.
+ const span=process.env.LIVE_STEP5==='six'?'six':'day',when=span==='six'?'in the last 6 days':'in the last 24 hours';
+ test('step 5 live ('+when+'): download from See the proof, find on page 2, MATCH, then the mix-up found; scan.mjs reads the same scan',async()=>{
+  const {page,problems,net}=await open(DESKTOP);
+  const t0=Date.now();let why=null,found=null,L=null,searched=null,cliTime=null;
+  try{
+   await page.click('#go');await finished(page);L=await live(page);
+   if(L.phase!=='done')throw new Error('live run stopped: '+JSON.stringify(L.stopInfo));
+   await page.waitForTimeout(800);assert.equal(await status(page),'MATCH');
+   const grab=async()=>{await page.click('#proof');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btn-download-run')]);await page.click('#x');return JSON.parse(readFileSync(await dl.path(),'utf8'));};
+   const correct=await grab();
+   await page.click('#go');await page.waitForTimeout(1600);
+   const mixed=await grab();
+   assert.deepEqual(mixed.credits.map(c=>c.customer),['B','A']);
+   const fc=SHOTS+'live-step5-correct.json',fm=SHOTS+'live-step5-mixed.json';
+   writeFileSync(fc,JSON.stringify(correct,null,2));writeFileSync(fm,JSON.stringify(mixed,null,2));
+   const p2=await browser.newPage({viewport:DESKTOP});
+   p2.on('pageerror',e=>problems.push(e.message));
+   await p2.goto(URL_+'wallet.html');
+   await p2.fill('#address',correct.receiving);await p2.check(span==='six'?'#range-six':'#range-day');
+   const s0=Date.now();await p2.click('#btn-find');
+   await p2.waitForFunction(()=>{const t=document.querySelector('#find-status').textContent;return t&&!/^Searching/.test(t);},null,{timeout:300000});
+   searched=(Date.now()-s0)/1000;
+   assert.equal(await text(p2,'#find-status'),'2 deposits found '+when+', to '+correct.receiving.slice(0,6)+'…'+correct.receiving.slice(-6)+'.');
+   await p2.screenshot({caret:'initial',path:SHOTS+'live-step5-'+span+'-page2-found.png',fullPage:true});
+   await p2.setInputFiles('#file-input',fc);
+   await p2.waitForFunction(()=>document.querySelector('#status').dataset.status!=='NOT CHECKED');
+   assert.equal(await p2.locator('#status').getAttribute('data-status'),'MATCH');
+   await p2.setInputFiles('#file-input',fm);
+   await p2.waitForFunction(()=>document.querySelector('#status').dataset.status==='MISMATCH');
+   assert.match(await text(p2,'#status'),/2 wrong credits/);
+   assert.equal(await p2.locator('#balance-check').getAttribute('class'),'check match');
+   await p2.screenshot({caret:'initial',path:SHOTS+'live-step5-'+span+'-page2-mismatch.png',fullPage:true});
+   found=await p2.evaluate(()=>window.__libraFound);
+   assert.equal(found.toLedger-found.fromLedger+1,span==='six'?103680:17280,'the whole span was searched');
+   await p2.close();
+   const out=SHOTS+'live-step5-cli-'+Date.now();
+   const c0=Date.now();
+   execFileSync(process.execPath,['scan.mjs','--address',correct.receiving,'--from',String(found.fromLedger),'--to',String(found.toLedger),'--out',out],{stdio:'pipe'});
+   cliTime=(Date.now()-c0)/1000;
+   // The last page's end marker is the newest ledger RPC had read when asked: scan.mjs runs a few seconds later, so
+   // its marker may be later. Both must show a read through the end of the range; everything else must be identical.
+   const cli=JSON.parse(readFileSync(out+'/scan.json','utf8'));
+   for(const s of [cli,found.scan]){const c=parseCursor(s.pages.at(-1).cursor);assert.ok(c.endOfScan&&c.ledger>=found.toLedger,'the last page reads through the range end');}
+   const without=({scannedAt,rpc,...x})=>({...x,pages:x.pages.map((p,i,a)=>i===a.length-1?{...p,cursor:'end'}:p)});
+   assert.deepEqual(without(cli),without(found.scan),'scan.mjs and the page read the same scan');
+   assert.deepEqual(JSON.parse(readFileSync(out+'/envelopes.json','utf8')),found.envelopes);
+   assert.deepEqual(problems.filter(p=>!toolNoise(p)),[]);
+  }catch(e){why=e.message;}
+  log(new Date().toISOString()+' step5 '+span+' desktop '+BROWSER+' '+(why?'FAIL':'PASS')+' in '+Math.round((Date.now()-t0)/1000)+'s'+(searched!==null?' · Find deposits took '+searched.toFixed(1)+'s':'')+
+   (why?' · test failure: '+why.slice(0,400):' · run MATCH; page 2 found 2 deposits '+when+' to '+found.address+' (ledgers '+found.fromLedger+'–'+found.toLedger+', '+found.scan.pages.length+' RPC pages, '+found.scan.pages.map(p=>p.count).join('/')+' events); downloaded credits MATCH; mixed-up credits MISMATCH (2 wrong, balances match); scan.mjs scan identical to the page\'s (scan.mjs took '+cliTime.toFixed(1)+'s)')+
+   ' · hashes set-up '+(L?.hashes?.[0]??'-')+' A '+(L?.hashes?.[1]??'-')+' B '+(L?.hashes?.[2]??'-')+(net.length?' · network: '+net.join(' | '):' · network: no failed requests'));
+  await page.close();
+  assert.equal(why,null);
  });
 }else{
  test('live testnet run on desktop: two real deposits, swap, check, restore',async()=>{

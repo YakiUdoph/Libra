@@ -6,7 +6,7 @@
 // or answered by an offline stand-in inside the browser, so no test here can send anything.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdirSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {chromium,firefox,webkit} from 'playwright-core';
@@ -41,6 +41,8 @@ async function open(viewport,extra={},path='',ctx=browser){
  page.on('request',r=>requests.push(r.url()));
  await page.goto(URL_+path);
  await page.evaluate(()=>document.fonts.ready);
+ // The first page hides the coins in its first animation frame, which runs before the first paint.
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r())));
  return {page,problems,requests};
 }
 // A testnet request the test itself cut off: Chromium logs ERR_INTERNET_DISCONNECTED, Firefox a CORS message naming the host.
@@ -132,7 +134,7 @@ const fakeNetwork=(route,{friendbot})=>{
 test('first page opens on the approved design\'s question, with no request beyond its own files',async()=>{
  const {page,problems,requests}=await open(DESKTOP);
  assert.deepEqual(await screen(page),{h:'Did everyone get their own money?',
-  say:'For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra checks who each deposit was sent to.',progress:'',
+  say:'For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra catches that.',progress:'',
   go:'Send two test deposits',busy:'false',r1:'Waiting',r1s:'',r2:'Waiting',r2s:'',status:'WAITING',label:'No deposits yet. Made-up customers.',proof:false});
  assert.equal(await text(page,'header a'),'Check your own deposits');
  assert.equal(await page.locator('header a').getAttribute('href'),'wallet.html');
@@ -622,6 +624,196 @@ test('page 2 starts with three short steps, then the result; tables, details and
  assert.equal(await deep.page.locator('#how').evaluate(d=>d.open),true,'an address naming a closed section opens it');
  assert.deepEqual([...problems,...deep.problems],[]);
  await deep.page.close();await page.close();
+});
+
+// ---------- "Find deposits" on page 2: Stellar testnet answered by raw answers recorded on 23 Dec 2026 ----------
+const RUN3=JSON.parse(readFileSync('run3/input.json','utf8')),RUN3_ROUTES=JSON.parse(readFileSync('run3/routes.json','utf8'));
+const ANSWERS=JSON.parse(readFileSync('fixtures/stellar-answers-run3.json','utf8'));
+const DAY=17280,SIX=103680;
+// RPC's end-of-scan cursor after reading through `ledger`: it reads at most about 10,000 ledgers per request.
+const marker=ledger=>String((BigInt(ledger+1)<<32n)-1n).padStart(19,'0')+'-4294967295';
+// Answers RPC and Horizon from a recording. events(params) replaces getEvents (an {error} answer is sent as a JSON-RPC
+// error); oldest() gives the oldest ledger RPC keeps; delay holds every answer back; log keeps each RPC call.
+async function stellarAnswers(page,rec,{events,delay=0,log=[],oldest=()=>rec.rpc.getHealth.oldestLedger}={}){
+ await page.route(STELLAR,async route=>{
+  const req=route.request(),u=new URL(req.url()),cors={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'GET, POST'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  if(delay)await new Promise(r=>setTimeout(r,delay));
+  const json=(x,status=200)=>route.fulfill({status,contentType:'application/json',headers:cors,body:JSON.stringify(x)}).catch(()=>{});
+  if(u.host==='horizon-testnet.stellar.org'){const j=rec.horizon[u.pathname.split('/').pop()];return j?json(j):json({status:404},404);}
+  if(u.host!=='soroban-testnet.stellar.org')return route.abort('internetdisconnected').catch(()=>{});
+  const b=JSON.parse(req.postData()??'{}');log.push(b);
+  const result=b.method==='getNetwork'?rec.rpc.getNetwork:b.method==='getHealth'?{status:'healthy',latestLedger:rec.toLedger,oldestLedger:oldest(),ledgerRetentionWindow:120960}
+   :b.method==='getEvents'?(events?events(b.params):rec.rpc['getEvents:'+(b.params.pagination?.cursor??'start')]):null;
+  return json(result?.error?{jsonrpc:'2.0',id:b.id,error:result.error}:{jsonrpc:'2.0',id:b.id,result});
+ });
+}
+const find=async(page,address,six=false)=>{
+ await page.fill('#address',address);
+ await page.check(six?'#range-six':'#range-day');
+ await page.click('#btn-find');
+};
+const findSays=page=>page.waitForFunction(()=>{const t=document.querySelector('#find-status').textContent;return t&&!/^Searching/.test(t);}).then(()=>text(page,'#find-status'));
+const saved=async download=>JSON.parse(readFileSync(await download.path(),'utf8'));
+const keep=(path,x)=>{writeFileSync(path,JSON.stringify(x,null,2));return path;};
+
+test('page 2, step 1: a box for your receiving address, Find deposits, 24 hours or 6 days; importing a scan is a smaller second option',async()=>{
+ for(const [name,viewport,extra] of SIZES){
+  const {page,problems,requests}=await open(viewport,extra,'wallet.html');
+  assert.equal(await text(page,'label[for=address]'),'Your Stellar receiving address');
+  assert.equal(await page.locator('#address').getAttribute('autocomplete'),'off');
+  assert.equal(await text(page,'#btn-find'),'Find deposits');
+  assert.deepEqual(await page.locator('#range input').evaluateAll(r=>r.map(x=>[x.labels[0].textContent,x.checked])),[['Last 24 hours',true],['Last 6 days',false]]);
+  assert.equal(await page.locator('#btn-import-scan').evaluate(b=>b.classList.contains('small')&&!b.closest('.buttons')),true,'Import your scan… is the smaller option');
+  const csp=await page.locator('meta[http-equiv=Content-Security-Policy]').getAttribute('content');
+  assert.match(csp,/connect-src https:\/\/soroban-testnet\.stellar\.org https:\/\/horizon-testnet\.stellar\.org;/);
+  const words=await page.locator('body').innerText();
+  assert.doesNotMatch(words,/Nothing is uploaded|Nothing is sent over the network/);
+  assert.match(words,/To find deposits, your address is sent to Stellar’s public test servers\. Your customer list and credits never leave this browser\./);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name+': no sideways scroll');
+  assert.ok(requests.every(u=>u.startsWith(URL_)),'opening the page contacts nobody else');
+  assert.deepEqual(problems,[]);
+  await page.close();
+ }
+ for(const cmd of readFileSync('web/wallet.html','utf8').match(/<span class="cmd">[^<]*<\/span>/g))assert.doesNotMatch(cmd,/--(from|to) \d/,'no old ledger numbers in the example commands: '+cmd);
+});
+
+test('page 2: Find deposits reads Stellar testnet; the sample is cleared, nothing is checked yet, and a starter customer list has blank names',async()=>{
+ for(const [name,viewport,extra] of SIZES){
+  const {page,problems,requests}=await open(viewport,extra,'wallet.html');
+  const log=[];await stellarAnswers(page,ANSWERS,{log});
+  await page.screenshot({path:SHOTS+'page2-'+name+'-find-before.png',fullPage:true});
+  const before=page.url();
+  await find(page,RUN3_ROUTES[0].w); // a W address: the contract inside it is searched
+  assert.equal(await findSays(page),'2 deposits found in the last 24 hours, to '+RUN3.pool.slice(0,6)+'…'+RUN3.pool.slice(-6)+', the contract inside the address you pasted.');
+  assert.equal(log.find(b=>b.method==='getEvents').params.startLedger,ANSWERS.toLedger-DAY+1);
+  assert.equal(await status(page),'NOT CHECKED');
+  assert.match(await text(page,'#status'),/Not checked yet[\s\S]*Add your customer list and credits\./);
+  assert.equal(await page.locator('#journal tbody tr').count(),0,'the sample credits are gone');
+  assert.equal(await page.locator('#sample-select option:checked').textContent(),'Your deposits · found on Stellar testnet');
+  assert.equal(await page.locator('#btn-export').isDisabled(),true,'no credits to export');
+  await page.click('#btn-compare');
+  assert.equal(await status(page),'NOT CHECKED','Check waits for a customer list and credits');
+  const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btn-starter')]);
+  assert.equal(dl.suggestedFilename(),'starter-customer-list.json');
+  assert.deepEqual(await saved(dl),{receiving:RUN3.pool,routes:[{routingId:'9007199254740992',customer:''},{routingId:'9007199254740993',customer:''}]});
+  assert.equal(page.url(),before,'the address is not in the address bar');
+  assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0],'nothing stored');
+  assert.ok(requests.every(u=>u.startsWith(URL_)||/^https:\/\/(soroban|horizon)-testnet\.stellar\.org\//.test(u)),'only RPC and Horizon');
+  await page.screenshot({path:SHOTS+'page2-'+name+'-find-after.png',fullPage:true});
+  assert.deepEqual(problems,[]);
+  await page.close();
+ }
+});
+
+test('page 2: one short message for each problem, and a failed or older search never shows as a result',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html');
+ let mode='ok',oldest=ANSWERS.toLedger-120900;const log=[];
+ const e0=ANSWERS.rpc['getEvents:start'].events[0];let n=0;
+ const tail={latestLedger:ANSWERS.toLedger,oldestLedger:ANSWERS.rpc.getHealth.oldestLedger};
+ await stellarAnswers(page,ANSWERS,{log,oldest:()=>oldest,events:p=>mode==='none'?{events:[],cursor:'0027211680131842047-4294967295',...tail}
+  :mode==='limit'?{error:{code:-32001,message:'[-32001] request exceeded processing limit threshold'}}
+  :mode==='gone'?{error:{code:-32600,message:'startLedger must be within the ledger range: '+(oldest+100)+' - '+ANSWERS.toLedger}}
+  :mode==='busy'?{events:Array.from({length:100},()=>({...e0,id:String(++n).padStart(19,'0')+'-0000000000'})),cursor:'0027211675836874752-'+String(n).padStart(10,'0'),...tail}
+  :ANSWERS.rpc['getEvents:'+(p.pagination?.cursor??'start')]});
+ await find(page,'hello');
+ assert.equal(await findSays(page),'That is not a Stellar address. Paste one that starts with G, C, M or W.');
+ await find(page,'S'+'A'.repeat(55)); // shaped like a secret key; not a real one
+ assert.equal(await findSays(page),'That is a secret key. Never share it. Libra needs only your public address.');
+ assert.equal(log.length,0,'nothing sent for a wrong address or a key');
+ assert.equal(await status(page),'MATCH','the sample is still shown, unchanged');
+ mode='none';await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'No deposits to this address in the last 24 hours.');
+ mode='busy';await find(page,RUN3.pool,true);
+ assert.equal(await findSays(page),'More than 500 deposits in the last 6 days. Libra stops there. Try the last 24 hours, or scan a shorter range with scan.mjs.');
+ assert.equal(log.filter(b=>b.method==='getEvents'&&b.params.startLedger).at(-1).params.startLedger,ANSWERS.toLedger-SIX+1,'6 days = 103,680 ledgers');
+ // RPC keeps less than 6 days: search what it keeps, and say so plainly.
+ oldest=ANSWERS.toLedger-50000;mode='none';await find(page,RUN3.pool,true);
+ const hours=Math.floor((50000-60+1)*5/3600);
+ assert.equal(await findSays(page),'No deposits to this address in the last '+hours+' hours. Stellar testnet no longer keeps all of the last 6 days.');
+ assert.equal(log.filter(b=>b.method==='getEvents'&&b.params.startLedger).at(-1).params.startLedger,oldest+60,'never older than RPC holds');
+ // The oldest part went while Libra was reading: RPC refuses the start ledger.
+ mode='gone';await find(page,RUN3.pool,true);
+ assert.equal(await findSays(page),'Stellar testnet no longer keeps the oldest part of that time. Try the last 24 hours.');
+ // RPC stops every try at its time limit.
+ mode='limit';await find(page,RUN3.pool,true);
+ assert.equal(await findSays(page),'Stellar testnet was too busy to read that much. Try again in a minute, or try the last 24 hours.');
+ await page.unroute(STELLAR);await page.route(STELLAR,r=>r.abort('internetdisconnected'));
+ await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'Stellar testnet did not answer. Try again in a minute.');
+ assert.equal(await status(page),'MATCH','failed searches leave the shown deposits and result as they were');
+ // An older search that answers late never replaces a newer one.
+ await page.unroute(STELLAR);mode='ok';await stellarAnswers(page,ANSWERS,{delay:2500});
+ await find(page,RUN3.pool);
+ await page.waitForTimeout(300);
+ await page.unroute(STELLAR);await page.route(STELLAR,r=>r.abort('internetdisconnected'));
+ await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'Stellar testnet did not answer. Try again in a minute.');
+ await page.waitForTimeout(4000);
+ assert.equal(await text(page,'#find-status'),'Stellar testnet did not answer. Try again in a minute.','the older search was dropped');
+ assert.equal(await status(page),'MATCH');
+ assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|NetworkError|Load failed|Cross-Origin Request Blocked|access control checks/.test(p)),[]);
+ await page.close();
+});
+
+test('page 2: a search that RPC answers in windows (an empty short page, then the deposits) is found; only a real disagreement says so',async()=>{
+ const {page,problems}=await open(DESKTOP,{},'wallet.html');
+ const start=ANSWERS.rpc['getEvents:start'],[e1,e2]=start.events,tail={latestLedger:ANSWERS.toLedger,oldestLedger:ANSWERS.toLedger-120900};
+ let mode='window',rec=ANSWERS;const log=[];
+ await stellarAnswers(page,{get toLedger(){return rec.toLedger;},get rpc(){return rec.rpc;},get horizon(){return rec.horizon;}},{log,oldest:()=>tail.oldestLedger,events:p=>{
+  const c=p.pagination?.cursor;
+  if(mode==='window')return !c?{events:[],cursor:marker(e1.ledger-1),...tail}:c===marker(e1.ledger-1)?start:null;
+  // an event placed after its page's marker
+  if(mode==='late')return !c?{events:[e1],cursor:marker(e1.ledger-1),...tail}:c===marker(e1.ledger-1)?{...start,events:[e2]}:null;
+  return start;
+ }});
+ await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'2 deposits found in the last 24 hours, to '+RUN3.pool.slice(0,6)+'…'+RUN3.pool.slice(-6)+'.');
+ assert.deepEqual(log.filter(b=>b.method==='getEvents').map(b=>b.params.pagination.cursor??'start'),['start',marker(e1.ledger-1)],'the second request continues from the marker');
+ assert.equal(await page.evaluate(()=>window.__libraFound.scan.pages.map(p=>p.count).join()),'0,2');
+ assert.equal(await status(page),'NOT CHECKED');
+ mode='late';await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'Libra could not confirm that it read every deposit. Try again in a minute.');
+ // Horizon's signed transaction is not the one RPC named: a real disagreement.
+ mode='plain';const [h1,h2]=Object.keys(ANSWERS.horizon);
+ rec={...ANSWERS,horizon:{...ANSWERS.horizon,[h1]:{...ANSWERS.horizon[h1],envelope_xdr:ANSWERS.horizon[h2].envelope_xdr}}};
+ await find(page,RUN3.pool);
+ assert.equal(await findSays(page),'Stellar’s answers did not agree with each other, so Libra cannot use them. Try again in a minute.');
+ assert.equal(await page.evaluate(()=>window.__libraFound.scan.pages.length),2,'failed searches leave the last found deposits as they were');
+ assert.deepEqual(problems,[]);
+ await page.close();
+});
+
+test('step 5 offline: the run\'s customer list and credits from "See the proof"; page 2 finds the run\'s deposits: MATCH, and the mix-up is found',async()=>{
+ const {page,problems}=await open(DESKTOP);
+ await page.route(STELLAR,r=>r.abort('internetdisconnected'));
+ await page.click('#go');await stopped(page);await page.click('#go');await flight(page);
+ const grab=async()=>{await page.click('#proof');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btn-download-run')]);await page.keyboard.press('Escape');return dl;};
+ const dl=await grab();
+ assert.equal(dl.suggestedFilename(),'libra-run3-customers-and-credits.json');
+ const correct=await saved(dl);
+ assert.deepEqual(correct,{format:'libra-customers-and-credits/1',receiving:RUN3.pool,
+  routes:[{routingId:'9007199254740992',customer:'A'},{routingId:'9007199254740993',customer:'B'}],
+  credits:JSON.parse(readFileSync('run3/journal.json','utf8'))});
+ await page.click('#go'); // Mix them up
+ const mixed=await saved(await grab());
+ assert.deepEqual(mixed.credits.map(c=>c.customer),['B','A'],'the mix-up exactly as it stands');
+ assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|Cross-Origin Request Blocked/.test(p)),[]);
+ await page.close();
+ const p2=await open(DESKTOP,{},'wallet.html');
+ await stellarAnswers(p2.page,ANSWERS);
+ await find(p2.page,RUN3.pool);
+ assert.match(await findSays(p2.page),/^2 deposits found/);
+ await p2.page.setInputFiles('#file-input',keep(SHOTS+'step5-correct.json',correct));
+ await p2.page.waitForFunction(()=>document.querySelector('#status').dataset.status!=='NOT CHECKED');
+ assert.equal(await status(p2.page),'MATCH');
+ await p2.page.setInputFiles('#file-input',keep(SHOTS+'step5-mixed.json',mixed));
+ await p2.page.waitForFunction(()=>document.querySelector('#status').dataset.status==='MISMATCH');
+ assert.match(await text(p2.page,'#status'),/2 wrong credits/);
+ assert.equal(await p2.page.locator('#balance-check').getAttribute('class'),'check match','balances still match');
+ assert.equal(await text(p2.page,'#evidence-label'),'Found on Stellar testnet');
+ assert.deepEqual(p2.problems,[]);
+ await p2.page.close();
 });
 
 test('page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens',async()=>{

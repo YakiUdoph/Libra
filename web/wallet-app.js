@@ -1,9 +1,12 @@
-// Libra "Check your own deposits" page. No network. Two kinds of deposits, each checked by its own shared checker:
+// Libra "Check your own deposits" page. Two kinds of deposits, each checked by its own shared checker:
 // - wallet scans (wallet.mjs): any number of customers, W/M addresses, numeric and text memos;
 // - the first page's two-customer runs (check.mjs): run 3, the fresh run, runs 1 and 2.
 // The run selector, file import, export and row editing for both live here. The first page keeps only the live demo.
+// Network: only "Find deposits", which sends the pasted address to Stellar testnet RPC and Horizon through reader.mjs
+// (the same reader as scan.mjs). The address is not put in the page address or stored. Imported files never leave the tab.
 import {serialize,check,parseJournalText,LIMITS} from '../check.mjs';
-import {checkWallet,showRouting,WALLET_LIMITS} from '../wallet.mjs';
+import {checkWallet,showRouting,WALLET_LIMITS,deposits} from '../wallet.mjs';
+import {readScan,searchRange,receivingAddress,problemKind,READ_LIMITS} from '../reader.mjs';
 import SAMPLES from './generated/wallets.js';
 import RUNS from './generated/runs.js';
 import {$,h,clone,announce,xlm,signed,stroops,ident,shortId,fullId,kv,download,setNext,checkBox,plural,rowsByTitle,SAY} from './ui.js';
@@ -13,7 +16,7 @@ const RUN_PREFIX={fresh:'Fresh · ',replay:'Recorded · '};
 const RUN_LABEL={replay:'Recorded testnet replay',fresh:'Fresh testnet run'};
 const SOURCES=[...SAMPLES.map((s,i)=>({mode:'wallet',i,id:s.meta.id,title:s.meta.title})),
  ...RUNS.filter(r=>r.meta.kind!=='live').map((r,i)=>({mode:'run',i,id:r.meta.dir,title:RUN_PREFIX[r.meta.kind]+r.meta.title}))];
-const state={src:0,scan:null,envelopes:null,routes:null,journal:null,evidenceSource:'sample',journalSource:'reference',importNames:[],edited:new Set(),result:null,stale:false,done:false,sawEditCheck:false};
+const state={src:0,found:null,scan:null,envelopes:null,routes:null,journal:null,evidenceSource:'sample',journalSource:'reference',importNames:[],edited:new Set(),result:null,stale:false,done:false,sawEditCheck:false};
 const source=()=>SOURCES[state.src];
 const isRun=()=>source().mode==='run';
 const sample=()=>SAMPLES[source().i];
@@ -34,18 +37,22 @@ function renderSources(){
   let deposits,credits;
   if(isRun()){
     deposits=RUN_LABEL[run().meta.kind];ev.textContent=deposits;en.textContent=run().meta.plain??run().meta.note;credits='made-up customers A and B';
-    $('import-note').textContent='For this run, import one credits file. Read in this tab, never uploaded.';
+    $('import-note').textContent='For this run, import one credits file. It never leaves this browser.';
   }else{
-    if(state.evidenceSource==='imported'){ev.textContent='Imported scan';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
+    if(state.evidenceSource==='found'){const f=state.found;ev.textContent='Found on Stellar testnet';en.textContent='Read just now, '+plural(f.transactions,'signed transaction','signed transactions')+' included.';deposits='Found on Stellar testnet';}
+    else if(state.evidenceSource==='imported'){ev.textContent='Imported scan';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
     else{ev.textContent='Recorded testnet scan';en.textContent=sample().meta.plain??sample().meta.note;deposits='Recorded testnet scan';}
     credits='made-up customers';
-    $('import-note').textContent='Each file is recognised by its contents; files you leave out stay as they are. Read in this tab, never uploaded.';
+    $('import-note').textContent='Each file is recognised by its contents; files you leave out stay as they are. They never leave this browser.';
   }
-  if(state.journalSource==='imported'){jl.textContent='Imported local file';jn.textContent=state.importNames.join(', ')+' · read in this tab only, never uploaded.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.':'');credits='your imported files';}
+  if(state.journalSource==='none'){jl.textContent='No customer list or credits yet';jn.textContent='Import yours. They never leave this browser.';credits='no credits yet';}
+  else if(state.journalSource==='imported'){jl.textContent='Imported local file';jn.textContent=state.importNames.join(', ')+' · read in this tab only; never sent anywhere.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.':'');credits='your imported files';}
   else if(state.edited.size){jl.textContent='Local edited copy';jn.textContent='A deliberately edited copy of the made-up '+(isRun()?'reference':'application')+' credits. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.';credits+=', edited copy';}
   else if(isRun()){jl.textContent='Made-up reference credits';jn.textContent='Made-up customers A and B, credited from the testnet transactions by journal.py. Unedited.';}
   else{jl.textContent='Made-up application credits';jn.textContent='Made-up customers. The credits were written by the test application from what it meant to credit, not from the ledger.';}
   $('context').textContent=deposits+' · '+credits+' · runs only in this tab';
+  $('starter').hidden=!(state.evidenceSource==='found'&&state.found.ids.length);
+  $('btn-export').disabled=!Array.isArray(state.journal);
   $('journal-edit-note').textContent=isRun()?'You can change a credited customer or amount here, then press Check.':'You can change a credited customer here, then press Check.';
   $('deposits-note').textContent=isRun()?'Read from the saved testnet events and their signed transactions, so this works even if the explorer is down.'
     :'One row per transfer on the ledger, matched to its signed transaction by event ID. Copy buttons copy the full ID.';
@@ -54,6 +61,11 @@ function renderSources(){
 // ---------- the two results ----------
 function renderResults(){
   const r=state.result,bal=$('balance-check'),lib=$('status');
+  if(waiting()){
+    checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Needs your credits.'});
+    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'Add your customer list and credits.'});
+    return;
+  }
   if(state.stale||!r){
     checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Press Check.'});
     checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'The inputs changed. Press Check.'});
@@ -124,7 +136,7 @@ function runFinding(f){
 function renderFindings(){
   const box=$('findings'),r=state.stale?null:state.result;
   box.replaceChildren();
-  if(!r?.findings)return box.append(h('p',{class:'note'},state.stale?'Not checked yet.':'Nothing can be listed without verified deposits and usable files.'));
+  if(!r?.findings)return box.append(h('p',{class:'note'},state.stale||waiting()?'Not checked yet.':'Nothing can be listed without verified deposits and usable files.'));
   if(!r.findings.length)return box.append(h('p',{class:'note'},'Nothing. Every deposit and every credit is correct.'));
   if(isRun())return box.append(...r.findings.map(runFinding));
   const c=counts(r);
@@ -166,7 +178,7 @@ function renderWalletTables(){
       ...pair('Ledger range',s.fromLedger+'–'+s.toLedger+' (RPC held ledgers from '+s.retainedFrom+', latest '+s.latestLedger+')'),
       ...pair('Coverage',plural(s.pages,'RPC page','RPC pages')+' read in sequence, ending past ledger '+s.toLedger),
       ...pair('Signed transactions',s.transactions+' checked: hash recomputed from the signed envelope, and destination, routing ID and amount agree with each event'));
-    if(state.evidenceSource!=='imported')scope.append(...pair('Recorded',sample().meta.note));
+    if(state.evidenceSource==='sample')scope.append(...pair('Recorded',sample().meta.note));
   }
 }
 function renderRunTables(){
@@ -204,6 +216,7 @@ function renderRunTables(){
 function renderNext(){
   const r=state.result,original=state.journalSource==='reference'&&state.evidenceSource==='sample'&&!state.edited.size;
   $('next-demo').hidden=true;
+  if(waiting())return setNext('Add your customer list and credits in step 2, then press Check.',null,STEP_BUTTONS);
   if(state.stale)return setNext('Press Check to check the edited credits.','btn-compare',STEP_BUTTONS);
   if(original){
     if(state.done){
@@ -227,6 +240,7 @@ function reveal(el){const d=el.closest('details');if(d)d.open=true;el.scrollInto
 function renderAll(){renderSources();renderNext();renderResults();renderFindings();(isRun()?renderRunTables:renderWalletTables)();}
 function markEdited(i){state.edited.add(i+1);state.stale=true;renderAll();}
 function compare(){
+  if(waiting())return announce('Add your customer list and credits in step 2 first.');
   if(isRun()){
     state.result=check({...run(),journal:state.journal});
     window.__libra={status:state.result.status,result:serialize(state.result,0),source:state.journalSource};
@@ -239,6 +253,7 @@ function compare(){
   renderAll();announce('Result: '+SAY[state.result.status]+(state.result.findings?', '+plural(state.result.findings.length,'finding','findings'):''));
 }
 function restore(user){
+  stopSearch();forgetFound();
   if(user&&state.sawEditCheck)state.done=true;
   state.sawEditCheck=false;
   if(isRun())Object.assign(state,{scan:null,envelopes:null,routes:null,journal:clone(run().journal)});
@@ -266,14 +281,16 @@ function kind(x){
   if(x&&typeof x==='object'&&!Array.isArray(x)){
     if(x.format==='libra-wallet-scan/1')return 'scan';
     if(Array.isArray(x.transactions))return 'envelopes';
+    if(x.format==='libra-customers-and-credits/1')return 'both';
     if(Array.isArray(x.routes))return 'routes';
   }
   if(Array.isArray(x))return 'journal';
   return null;
 }
-function choose(i){state.src=i;$('sample-select').value=String(i);state.done=false;state.sawEditCheck=false;restore(false);}
+function choose(i){if(Number.isNaN(i))return;state.src=i;$('sample-select').value=String(i);state.done=false;state.sawEditCheck=false;restore(false);}
 async function importFiles(files){
   if(!files.length)return;
+  stopSearch();
   const fail=(reason,names=files.map(f=>f.name))=>{
     if(isRun())state.journal=[];
     Object.assign(state,{result:{status:'INVALID EXPORT',reason},stale:false,journalSource:'imported',importNames:names,sawEditCheck:true});
@@ -288,7 +305,7 @@ async function importFiles(files){
     read.push({f,text,x,k:kind(x)});
   }
   // A two-customer run takes one credits file, checked by check.mjs exactly as `node trial.mjs` does.
-  if(isRun()&&read.length===1&&read[0].k!=='scan'&&read[0].k!=='envelopes'&&read[0].k!=='routes'){
+  if(isRun()&&read.length===1&&!['scan','envelopes','routes','both'].includes(read[0].k)){
     const {f,text}=read[0];
     if(f.size>LIMITS.maxFileBytes)return fail('The file is '+f.size+' bytes; the limit is '+LIMITS.maxFileBytes+' bytes.',[f.name]);
     const p=parseJournalText(text);
@@ -304,14 +321,69 @@ async function importFiles(files){
     if(f.size>WALLET_LIMITS.maxFileBytes)return fail(f.name+' is '+f.size+' bytes; the limit is '+WALLET_LIMITS.maxFileBytes+'.');
     if(x===null)return fail(f.name+' is not valid JSON.');
     if(!k)return fail(f.name+' is not a scan, envelopes, route map or credits file.');
-    if(next[k])return fail('Two files of the same kind ('+k+') were selected.');
-    next[k]=x;names.push(f.name+' ('+k+')');
+    // The first page's download: one file holding a run's customer list (route map) and its credits.
+    const parts=k==='both'?{routes:{receiving:x.receiving,routes:x.routes},journal:x.credits}:{[k]:x};
+    if(Object.keys(parts).some(p=>next[p]))return fail('Two files of the same kind ('+Object.keys(parts).filter(p=>next[p]).join(', ')+') were selected.');
+    Object.assign(next,parts);names.push(f.name+' ('+(k==='both'?'customer list and credits':k)+')');
   }
   Object.assign(state,next);
-  if(next.scan||next.envelopes)state.evidenceSource='imported';
+  if(next.scan||next.envelopes){state.evidenceSource='imported';forgetFound();}
   state.journalSource='imported';state.importNames=names;state.edited.clear();
   compare();$('result').focus();
 }
+// ---------- "Find deposits": read the pasted address's deposits from Stellar testnet ----------
+// Each search has a number; only the newest one may change the page, so a slow or failed older search never shows.
+let searchSeq=0;
+const WHEN={day:'in the last 24 hours',six:'in the last 6 days'};
+// One plain message per problem; see problemKind in reader.mjs for which problem is which.
+const PROBLEM={unreachable:'Stellar testnet did not answer. Try again in a minute.',
+  incomplete:'Libra could not confirm that it read every deposit. Try again in a minute.',
+  disagree:'Stellar’s answers did not agree with each other, so Libra cannot use them. Try again in a minute.',
+  unsupported:'One of these deposits is a kind Libra cannot check yet, so Libra cannot use this search.',
+  old:'Stellar testnet no longer keeps the oldest part of that time. Try the last 24 hours.',
+  busy:'Stellar testnet was too busy to read that much. Try again in a minute, or try the last 24 hours.'};
+const problemSays=message=>PROBLEM[problemKind(message)];
+const waiting=()=>state.evidenceSource==='found'&&(!state.routes||!Array.isArray(state.journal));
+function stopSearch(){if(/^Searching/.test($('find-status').textContent))$('find-status').textContent='Search stopped.';searchSeq++;}
+function forgetFound(){state.found=null;$('found-option')?.remove();$('find-status').textContent='';}
+const shortAddr=a=>a.slice(0,6)+'…'+a.slice(-6);
+async function findDeposits(){
+  const seq=++searchSeq,mine=()=>seq===searchSeq,say=t=>{if(mine())$('find-status').textContent=t;};
+  const span=$('range-six').checked?'six':'day';
+  let when=WHEN[span];
+  const a=receivingAddress($('address').value);
+  if(!a.ok)return say(a.kind==='secret'?'That is a secret key. Never share it. Libra needs only your public address.':'That is not a Stellar address. Paste one that starts with G, C, M or W.');
+  say('Searching '+when+'…'+(span==='six'?' This can take a few minutes.':''));
+  let range,res;
+  try{range=await searchRange(span);res=await readScan({address:a.address,from:range.fromLedger,to:range.toLedger});}
+  catch(e){return say(PROBLEM[e?.kind]&&e.kind!=='incomplete'?PROBLEM[e.kind]:problemSays(e?.message));}
+  if(!mine())return;
+  // RPC no longer keeps the whole span: say how much was searched.
+  const older=range.partial?' Stellar testnet no longer keeps all of the last 6 days.':'';
+  if(range.partial)when='in the last '+range.partial.hours+' hours';
+  if(res.problem)return say(res.problem.kind==='too-many'?'More than '+READ_LIMITS.maxDeposits+' deposits '+when+'. Libra stops there. '+(span==='six'?'Try the last 24 hours, or scan':'Scan')+' a shorter range with scan.mjs.'
+    :res.problem.kind==='unreachable'||res.problem.kind==='busy'?PROBLEM[res.problem.kind]:problemSays(res.problem.message));
+  if(!res.scan.events.length)return say('No deposits to this address '+when+'.'+older);
+  let found;
+  try{found=deposits(res.scan,res.envelopes);}catch(e){return say(problemSays(e?.message));}
+  const ids=new Map();
+  for(const d of found)if(d.routingType==='id'||d.routingType==='text')ids.set(d.routingType+':'+d.routingId,d.routingType==='id'?{routingId:d.routingId,customer:''}:{memoText:d.routingId,customer:''});
+  // The sample's customers, credits and result are cleared: nothing is checked until the team adds its own.
+  if(isRun())state.src=SOURCES.findIndex(x=>x.mode==='wallet');
+  Object.assign(state,{found:{address:a.address,count:found.length,transactions:new Set(found.map(d=>d.hash)).size,ids:[...ids.values()],when},
+    scan:res.scan,envelopes:res.envelopes,routes:null,journal:null,result:null,stale:false,
+    evidenceSource:'found',journalSource:'none',importNames:[],done:false,sawEditCheck:false});
+  state.edited.clear();
+  const sel=$('sample-select');
+  if(!$('found-option'))sel.prepend(h('option',{id:'found-option',value:'found'},'Your deposits · found on Stellar testnet'));
+  sel.value='found';
+  say(plural(found.length,'deposit','deposits')+' found '+when+', to '+shortAddr(a.address)+(a.pasted==='M'?', the account inside the address you pasted.':a.pasted==='W'?', the contract inside the address you pasted.':'.')+older);
+  // For tests and diagnosis: public chain data only.
+  window.__libraFound={address:a.address,fromLedger:range.fromLedger,toLedger:range.toLedger,count:found.length,scan:res.scan,envelopes:res.envelopes};
+  renderAll();
+}
+function starterList(){download('starter-customer-list.json',{receiving:state.found.address,routes:state.found.ids});}
+
 function exportCopy(){
   if(isRun()){
     const name=run().meta.dir+'-working-copy.json';download(name,state.journal);
@@ -327,7 +399,10 @@ function init(){
   const want=SOURCES.findIndex(s=>'#'+s.id===location.hash);
   if(want>=0)state.src=want;
   sel.value=String(state.src);
-  sel.addEventListener('change',()=>choose(Number(sel.value)));
+  sel.addEventListener('change',()=>{if(sel.value!=='found')choose(Number(sel.value));});
+  $('btn-find').addEventListener('click',findDeposits);
+  $('address').addEventListener('keydown',e=>{if(e.key==='Enter')findDeposits();});
+  $('btn-starter').addEventListener('click',starterList);
   $('btn-compare').addEventListener('click',compare);
   $('btn-swap').addEventListener('click',swap);
   $('btn-restore').addEventListener('click',()=>restore(true));

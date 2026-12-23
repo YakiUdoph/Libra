@@ -18,7 +18,7 @@ Libra checks a wallet's customer-credit journal against the deposits Stellar tes
 - **Checker core.** `check.mjs`, `wallet.mjs` and `envelope.mjs` are pure functions with no network access and no keys. The command line and the browser use the same files, so they cannot disagree. Amounts and routing IDs are exact (`BigInt` inside, decimal strings when saved), never floating-point numbers.
 - **Evidence readers** (Node, read-only, no keys):
   - `read.mjs` reads a run's receipts and transfer events from RPC.
-  - `scan.mjs` reads every RPC page of incoming native transfers to one address over a ledger range.
+  - `scan.mjs` reads every RPC page of incoming native transfers to one address over a ledger range, and each signed envelope from Horizon. The reading is in `reader.mjs` (browser-safe, plain `fetch`), which "Find deposits" on `wallet.html` uses too, so the command and the page give the same scan. A read stops after 500 deposits and says so.
   - `envelopes.mjs` saves the signed envelopes from Horizon.
   - `journal.py` builds an independent reference journal from Horizon in SQLite.
 
@@ -27,7 +27,7 @@ Libra checks a wallet's customer-credit journal against the deposits Stellar tes
 - **Command line:** `trial.mjs` (two-customer runs) and `wallet-check.mjs` (wallet scans). Both exit with 0 for MATCH, 1 for MISMATCH, and 2 for anything that cannot be checked.
 - **Browser:** `build.mjs` bundles the checker, the recorded evidence and `web/` into `dist/` with esbuild. `start.mjs` rebuilds only when an input changes, then serves `dist/` on 127.0.0.1. `vercel.json` lets Vercel build and serve the same `dist/` with no settings. `make-icons.mjs` draws the logo, favicon and link preview from the scale.
   - `web/index.html` with `app.js` is the demo page (two customers, live or recorded deposits).
-  - `web/wallet.html` with `wallet-app.js` is "Check your own deposits" (all recorded runs and scans, imports, edits, export).
+  - `web/wallet.html` with `wallet-app.js` is "Check your own deposits" (find deposits by a pasted address, all recorded runs and scans, imports, edits, export). Found deposits are never turned into credits: the customer list and credits always come from the user.
   - `web/ui.js` holds shared helpers.
 
 ## How a deposit is checked
@@ -66,6 +66,7 @@ Balances are reported, but they are not what decides the result. Two swapped cre
 **Wallet scans** (`wallet.mjs`) follow the same order, with any number of customers. These checks come in addition:
 
 - The scan must cover the whole ledger range. That means it is within RPC retention, every page continues from the previous page's cursor, and the last page reaches the end of the range.
+- A page before the last is either full (its cursor is its last event) or short. RPC reads at most about 10,000 ledgers per request and then returns a short, often empty, page whose cursor is an end-of-scan marker for the last ledger it read. A short page is accepted only if its marker is valid, none of its events come after the marker, the marker moves forward from the previous page and stays before the end of the range, and the next page continues from exactly that marker with events that all come after it. A page removed, repeated or swapped, a changed or backward marker, an event moved across a marker, or a missing last page gives INCONCLUSIVE.
 - Routing values carry their type (a numeric ID from a W or M address or MemoID, or UTF-8 MemoText). So the number 123 and the text "123" can belong to different customers.
 - A journal row may name the exact event ID it credits.
 - More findings are possible:
@@ -88,13 +89,13 @@ Each coin on the scale drops when its deposit is confirmed. Afterwards the page 
 
 If the answer to a submission is lost, the transaction is looked up by its hash and never sent again. A stopped run says what happened in one sentence and offers the recorded deposits.
 
-The page loads only its own files until Send is pressed. Its Content-Security-Policy allows connections only to the testnet RPC, Horizon and Friendbot. `wallet.html` allows none.
+The page loads only its own files until Send is pressed. Its Content-Security-Policy allows connections only to the testnet RPC, Horizon and Friendbot. `wallet.html` allows only the testnet RPC and Horizon, used only by "Find deposits". The pasted address is sent there and nowhere else, and is not put in the page address or stored. "See the proof" can download the run's customer list and credits as they stand, for checking on `wallet.html` against a fresh read of the run's contract.
 
 ## Known limits
 
 - Testnet and native test XLM only.
 - **Two-customer runs:** exactly two customers, one pool, one relevant transfer per transaction, one page of RPC events, and journals of up to 200 rows and 64,000 bytes.
-- **Wallet scans:** one receiving address per scan, up to 200,000 ledgers, and only within RPC retention (about 7 days). Up to 2 MB per file, 10,000 journal rows and 10,000 routes.
+- **Wallet scans:** one receiving address per scan, and only within RPC retention (about 7 days). The checker accepts up to 200,000 ledgers, but only the 24-hour and 6-day searches and a 25,061-ledger `scan.mjs` range have been tested live (23 Dec 2026). Up to 2 MB per file, 10,000 journal rows and 10,000 routes.
 - **Operations:** direct contract transfers, classic payments and account creation. Path payments, claimable balances, account merges, transfers made from inside other contracts and fee-bump envelopes have not been tested live. Anything that cannot be verified gives INCONCLUSIVE. One path payment to the receiving address makes the whole scanned range INCONCLUSIVE, and anyone can send one.
 - **Routing:** MemoHash, MemoReturn and non-UTF-8 text memos are reported as unsupported.
 - **Trust:**
