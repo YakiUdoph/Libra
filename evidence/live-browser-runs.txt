@@ -178,3 +178,6 @@
 # - WebKit 23:21-23:24: 4 of 4 PASS (full desktop, full phone, both uncertain runs).
 # - The page's first fix this session (focus returns to "See the proof" when the panel closes, for Safari/WebKit) came before
 #   the Firefox and WebKit runs; the Edge soak ran on the build just before it.
+2026-12-23T10:10:39.688Z full desktop edge PASS in 37s · steps after Send: network 2.8s, account 13.6s, deploy 16.9s, A 22.2s, B 27.5s, read 31.9s · MATCH, coin A shown on its confirmation, swapped MISMATCH (2 are wrong, balances match), restored MATCH · hashes set-up f88675e053556c18fe7bd7dd851ccc1e13e9c7dfba2e1d73d71d019f2dabb194 A 927d283f994541a4ffdf2414d6493fa7d6cf457324976a050fe50465280d32f7 B bea7f762f37221ec9c3a27112daa3040c65c91eeb2a95b29c0eaf95b6b2787c9 · network: no failed requests
+# Note (added by hand, 23 Dec 2026 UTC): the 10:10 Edge desktop run above is the first with axios 1.23.0 (npm override;
+#   npm audit 0 vulnerabilities) and the reworded "Check your own deposits" page. PASS, no failed requests.

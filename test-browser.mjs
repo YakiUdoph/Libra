@@ -371,7 +371,7 @@ test('page 2: the demo\'s two-customer runs, with the run selector, swap, check 
  const {page,problems}=await open(DESKTOP,{},'wallet.html#run3');
  assert.equal(await page.locator('#sample-select option:checked').textContent(),'Recorded · Run 3 · two equal 50 test XLM deposits');
  assert.equal(await page.locator('#evidence-label').textContent(),'Recorded testnet replay');
- assert.match(await text(page,'#evidence-note'),/ledgers 6335710–6335712/);
+ assert.match(await text(page,'#scope'),/ledgers 6335710–6335712/,'ledger numbers sit in the closed section');assert.doesNotMatch(await text(page,'#evidence-note'),/ledger|RPC/);
  assert.match(await text(page,'#context'),/^Recorded testnet replay · made-up customers A and B · runs only in this tab$/);
  assert.equal(await status(page),'MATCH');
  assert.equal(await highlighted(page),'btn-swap');
@@ -594,6 +594,11 @@ test('page 2 starts with three short steps, then the result; tables, details and
  assert.deepEqual(await page.locator('details').evaluateAll(d=>d.map(x=>[x.id,x.open])),
   [['journal-sec',false],['deposits-sec',false],['balances-sec',false],['scope-sec',false],['how',false]]);
  assert.doesNotMatch(await text(page,'#step'),/Step \d of 3/,'the hint does not compete with the three steps');
+ assert.doesNotMatch(await text(page,'#evidence-note'),/ledger|RPC|\d{7}/,'step 1 says in plain words what the deposits are');
+ assert.match(await text(page,'#scope'),/ledgers 6386797–6386821, read from RPC in 5 pages/,'ledger and RPC details are in the closed section');
+ const gaps=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();
+  return {hint:b('.steps-bar').top-b('#step').bottom,step1:b('#btn-import-scan').top-b('#evidence-note').bottom,step2:b('#btn-import').top-b('#journal-note').bottom,after:b('#import-note').top-b('#btn-export').bottom};});
+ for(const [k,v] of Object.entries(gaps))assert.ok(v>=12,'space between text and buttons ('+k+'): '+v+'px');
  assert.equal(await page.locator('.cmd').evaluateAll(c=>c.filter(x=>/^\s*[.,;]/.test(x.nextSibling?.textContent||'')).length),0,'no stray full stop after a code box');
  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#btn-import-scan')]);
  assert.ok(chooser.isMultiple(),'step 1 opens the file picker');

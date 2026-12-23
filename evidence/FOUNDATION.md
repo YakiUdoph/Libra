@@ -1,6 +1,8 @@
 # Libra • foundation evidence
 
-19 December 2026. Node 24.24.0, Stellar JavaScript SDK 17.5.0, Python 3.12, stellar-sdk 17.0.2 and SQLite. Protocol 30 on testnet. Disposable accounts, Friendbot, official testnet RPC and Horizon. Zero real funds. See README for network dependencies and exact replay commands.
+> **The 19 December 2026 record, from before the website was built.** It describes the first experiment: three testnet runs checked from the command line. Everything below is kept as it was written then, apart from this note, a link and one removed reference to a decision document that is not part of this repository. Statements such as "No UI exists" were true on that date. For Libra as it is now, see the [README](../README.md).
+
+19 December 2026. Node 24.24.0, Stellar JavaScript SDK 17.5.0, Python 3.12, stellar-sdk 17.0.2 and SQLite. Protocol 30 on testnet. Disposable accounts, Friendbot, official testnet RPC and Horizon. Zero real funds. See the [README](../README.md) for network dependencies and exact replay commands.
 
 ## Testnet receipts
 
@@ -32,6 +34,6 @@ The original temporary environment was reset. Run 1 and 2 manifest parameters we
 
 The checker assumes two controlled deposits, one transfer per transaction, a trustworthy routing map, a single page of RPC evidence, and a known contract. It does not handle arbitrary payment batches or prove who owns an account. Node checks transfer events. Python reads the transaction inputs for these specific direct contract calls. Both are controlled by this experiment and depend on the same network. Terminal output uses integer stroops. The replay checks consistency and cannot repair any ledger.
 
-NOT VERIFIED for third-party journal compatibility, arbitrary history, pagination, client signing, service outages, rate limits, stale data recovery, production security, launch readiness and real-world adoption. No UI, production database, analytics or external customer API exists. A live recheck requires retained testnet history. Failure must remain visible. No automatic replacement transfer is attempted. See DECISION for the independent validation proposal.
+NOT VERIFIED for third-party journal compatibility, arbitrary history, pagination, client signing, service outages, rate limits, stale data recovery, production security, launch readiness and real-world adoption. No UI, production database, analytics or external customer API exists. A live recheck requires retained testnet history. Failure must remain visible. No automatic replacement transfer is attempted.
 
 FOUNDATION STATUS: CONDITIONAL PASS

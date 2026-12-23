@@ -1,5 +1,16 @@
 # Libra
 
+Libra checks each Stellar deposit against the customer it was credited to, and finds wrong credits even when every balance still matches.
+
+**Try it live:** https://libra-tau-three.vercel.app (Stellar testnet, throwaway accounts, made-up customers)
+
+![Libra after a live run: the scale is level, Balances says Match, Customers says 2 are wrong, and each coin is tagged with its real owner](evidence/screens/live-desktop-6-after-check.png)
+
+1. Press **Send two test deposits**. About 30 seconds later, two real testnet deposits have landed, one at customer A's address and one at B's.
+2. Press **Mix them up**. The two credits are swapped, as a faulty release might do. The scale stays level.
+3. Press **Check with Libra**. Balances still match, but Libra says **2 are wrong**.
+4. Press **Put it right**. Both checks pass again.
+
 ## The problem
 
 A Stellar wallet or exchange receives deposits for many customers at one address. Each deposit carries a routing ID (an M or W address, or a memo) that says which customer to credit. If the crediting code reads the wrong routing ID, it posts money to the wrong customer, and **nothing obvious breaks**. When two equal deposits are swapped, the address total is right, the journal total is right and every customer still sees a plausible balance. A balance check passes. The customer who was short-changed finds out later, if ever.
@@ -15,21 +26,7 @@ Libra's first page shows this on Stellar testnet, live, in the browser:
 - **Customers A and B each get their own W address on one contract.** Press **Send two test deposits**: the page makes a throwaway testnet account (key in memory only), sets up a new receiving contract, works out both W addresses, sends 50 test XLM to each, and reads both deposits back from testnet RPC (transfer events) and Horizon (signed transactions). On a drawn scale, each deposit drops into its customer's pan only when it is confirmed on the ledger.
 - **The check passes, then catches a swap.** Libra matches each deposit to its customer by routing ID. Swap the two credits in a local copy and the balance check still passes, while Libra names both rows as wrong. Restore and it passes again.
 
-**What has been shown (22 Dec 2026, Stellar testnet):**
-
-| Claim | Evidence |
-|---|---|
-| The browser demo sends two real deposits to two W addresses on one new contract, reads them back and checks them | 71 complete live runs passed. 55 were on the previous page design: 51 in Edge, 2 in Chrome (from a plain static file server), 2 in Firefox, 2 in WebKit, on desktop and phone sizes, including two 20-run soaks in Edge (20 of 20 and 20 of 20, every third run phone-sized, no failed request). 16 are on the current design: 12 in Edge (including a 10-run soak, 10 of 10, three of them phone-sized, no failed request), 2 in Firefox and 2 in WebKit, at 1270×731 and 390×760. In every one, coin A appeared when deposit A was confirmed and before deposit B was. One Firefox desktop run on the current design failed: every page check passed, but Firefox twice could not resolve horizon-testnet.stellar.org during read-back, and the test fails on any console error. Its rerun passed. Every run's hashes and step times are in [evidence/live-browser-runs.txt](evidence/live-browser-runs.txt) |
-| After a swap, every balance still adds up and Libra reports both credits as wrong | Each of those runs, plus recorded runs 1–3 and the fresh run (`npm test`, `npm run test:fresh`) |
-| An unconfirmed deposit is looked up by its hash and never sent again | `npm run test:live`, 17 passes in Edge, Firefox and WebKit, desktop and phone (6 of them on the current design, 2 in each browser): deposit B's submission is cut off in the browser; the page polls by hash, says "Deposit B was sent but not confirmed; it will not be sent again." and offers the recorded deposits as its only button. Send is never offered again. The whole page fits a 390×760 phone. In one checked case, deposit B returned 404 from Horizon after its 160-second time limit, so it never landed |
-| Every failure says in one short sentence what happened and offers the labelled recorded run | CI browser tests (testnet unreachable; faucet refusing), desktop and phone, and the live failures in the log |
-| A routing ID at the top of the range is read exactly | Probe case J: routing ID 18446744073709551615 (u64 max) to a W address ([evidence/ROUTING.md](evidence/ROUTING.md)) |
-
-**Not shown:** a million addresses, or any number beyond what is listed here. Each live run uses 2 W addresses; the most customers in one recorded run is 5, in the 5-customer run, which used M addresses and memos on a G account, not W addresses. There is no timing or cost measurement at scale, nothing on mainnet, and no real wallet or exchange has used Libra. Libra does not create addresses for a real service; the demo's addresses exist only for its throwaway contract.
-
-**Failures seen, and why.** Two development runs stopped about 7 s after their deposits were confirmed on the ledger. Both runs' data was complete when re-read later, so they stopped in the page's read-back. The error was not recorded; the most likely cause is that the read-back gave up too early (7.5 s), and it now waits up to about 25 s. In WebKit (Playwright's Windows build), three runs stopped because the browser could not resolve a Stellar hostname, while Edge and Firefox on the same machine never did. Details and hashes are in the notes at the end of the log.
-
-**Browsers.** The current design passed everything in Edge, Chrome, Firefox and WebKit: the browser tests (23 of 23 in each, desktop and phone size) and the live testnet journey (Edge, Firefox, WebKit). Playwright cannot emulate a phone in Firefox, so its phone size is a 390×760 window with mouse clicks. WebKit (Playwright's Windows build, not Safari) leaves links out of the Tab order, as Safari does by default. On the previous design, WebKit sometimes could not resolve the Stellar hostnames (3 of its 8 logged full runs), and Firefox once did on the current design. Safari on a Mac or iPhone has not been tested.
+What has been tested, how often, in which browsers, and every failure seen: [evidence/RESULTS.md](evidence/RESULTS.md).
 
 ## What it works with
 
@@ -55,7 +52,7 @@ npm ci
 npm start
 ```
 
-`npm start` builds `dist/` if it is missing or out of date, then serves it on http://127.0.0.1:4173/ (loopback only; set `PORT` to change it). Tested from a fresh clone on 22 Dec 2026. `dist/` is a static website: any static file server works (tested with `python -m http.server` in `dist/`). It is set up to deploy on Vercel with no settings: `vercel.json` gives the install and build commands, the `dist` output folder and security headers, and on Vercel the build gives the link preview image an absolute address from the production domain. It has not been deployed anywhere.
+`npm start` builds `dist/` if it is missing or out of date, then serves it on http://127.0.0.1:4173/ (loopback only; set `PORT` to change it). Tested from a fresh clone on 22 Dec 2026. `dist/` is a static website: any static file server works (tested with `python -m http.server` in `dist/`). It is deployed on Vercel at https://libra-tau-three.vercel.app with no settings: `vercel.json` gives the install and build commands, the `dist` output folder and security headers, and on Vercel the build gives the link preview image an absolute address from the production domain.
 
 The first page is one screen, with no scrolling at 1270×731 or on a 390×760 phone. It asks one question ("Did everyone get their own money?") and has a drawn scale with a pan for customer A and a pan for customer B, one main button that changes at each step, and two results: **Balances** and **Customers**. Both results always come from the checker (`check.mjs`), run in the tab.
 
@@ -106,7 +103,7 @@ Or open **wallet.html**: import `scan.json` and `envelopes.json` in step 1 (**Im
 - **History:** one receiving address per scan, up to 200,000 ledgers, and only within RPC retention (about 7 days).
 - **Size:** up to 2 MB per file, 10,000 journal rows and 10,000 routes (wallet mode); 64,000 bytes and 200 rows (judge-demo journal).
 - **Trust:** a saved scan and route map are trusted snapshots. Offline replay checks them for internal consistency and against the signed envelopes, but cannot prove the route map is the one your system uses.
-- **Not yet shown:** no real external business ledger has been tested, and no independent wallet team has run Libra.
+- **Not yet shown:** no real external business ledger has been tested, and no independent wallet team has run Libra. Each live run uses 2 W addresses, the most customers in one recorded run is 5, and nothing has been measured at scale or on mainnet.
 
 This is a testnet consistency check. The live demo moves only valueless test XLM from a throwaway account. Libra does not move real funds, correct books, recover deposits or prove account ownership.
 
@@ -118,7 +115,7 @@ Explorer links are for lookup only. Libra decodes every deposit from the saved e
 
 | Run | Transaction | Hash |
 |---|---|---|
-| Run 3 (19 Dec 2026, the recorded deposits on the first page) | pool deploy | [e48b9a942b137d2a962a720b847312ca262a8dfb32cffb133036a035ff9c25ba](https://stellar.expert/explorer/testnet/tx/e48b9a942b137d2a962a720b847312ca262a8dfb32cffb133036a035ff9c25ba) |
+| Run 3 (19 Dec 2026, the recorded deposits on the first page; see the [19 December record](evidence/FOUNDATION.md)) | pool deploy | [e48b9a942b137d2a962a720b847312ca262a8dfb32cffb133036a035ff9c25ba](https://stellar.expert/explorer/testnet/tx/e48b9a942b137d2a962a720b847312ca262a8dfb32cffb133036a035ff9c25ba) |
 |  | deposit A | [a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900](https://stellar.expert/explorer/testnet/tx/a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900) |
 |  | deposit B | [dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c](https://stellar.expert/explorer/testnet/tx/dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c) |
 | Fresh run (22 Dec 2026) | pool deploy | [6f9cc0a97946d102fb43deba6f465a2b40f9f09658eeeac2bc0efc396c60f698](https://stellar.expert/explorer/testnet/tx/6f9cc0a97946d102fb43deba6f465a2b40f9f09658eeeac2bc0efc396c60f698) |
@@ -200,16 +197,16 @@ Runs 1–3 were re-read from public RPC by original transaction hash on 22 Dec 2
 npm run ci   # all suites below, then build
 ```
 
-| Command | What it checks | Last result (22 Dec 2026, Windows 11, Node 26.15.0) |
-|---|---|---|
-| `npm test` | Original 15 controlled cases × runs 1–3 (now also verifying signed envelopes). The 45 case lines are identical to `results.txt`. | 45/45 pass |
-| `npm run test:fresh` | The same 15 cases on the fresh 22 Dec run | 15/15 pass |
-| `npm run test:findings` | Row findings, route-map binding, large IDs, limits, reasons, CLI/engine parity, checksums of all 45 evidence files, signed-envelope tampering | 10/10 pass |
-| `npm run test:wallet` | Real wallet scans (21 deposits, 5 pages; W pool; expired range; text-memo run), swaps, event-ID matching, unrouted deposits, missing pages, envelope disagreement, input validation, CLI parity; number 123 vs text "123" in both directions, text/number tampering, text route validation | 15/15 pass |
-| `npm run test:browser` | Edge (or `BROWSER=chrome`, `firefox` or `webkit`), both pages, with Stellar testnet cut off or answered by an offline stand-in in the browser. First page: the approved design's words at every step, every result equal to the checker's (and findings equal to the CLI's), the coins in the right pans, no coin before a confirmed deposit, "Waiting" and short progress while sending, the failure paths (testnet unreachable, faucet refusing: one short sentence, the exact step and error recorded, nothing sent, the recorded deposits offered), the true footer label, "See the proof" (W addresses, hashes, event IDs, copy read back from the clipboard, explorer links), keyboard only, the motion and reduced motion, and the whole page inside 1270×731 and 390×760 at every step with no scrolling. Second page: three steps first, then the result, with tables, details and file formats in closed sections (opened by click, keyboard or a link), no stray full stop after a code box; run selector, the two-customer runs, CLI parity for 7 imports and the wallet swap, amount editing with every digit, separate counts for wrong credits and deposits with no known customer, deposits table fits at 1280 px with one-line event IDs and full-ID copy, text-memo run, expired range, phone layout. Both: the logo beside the name, the favicon (16, 32 and 48 px), the Apple touch icon and the 1200×630 link preview, `file://`, no network request on opening, Gabarito from the site, the design's colours, and axe-core WCAG 2.1 A/AA with zero violations at every step, desktop and phone | 23/23 pass in Edge, Chrome, Firefox and WebKit (`evidence/browser-*.txt`) |
-| `npm run test:live` (not in CI; sends real testnet transactions) | Full live runs at 1270×731 and on a 390×760 phone (send; coin A shown when deposit A is confirmed and before B is; read back, MATCH; the proof's new W addresses and links; mix up, MISMATCH with balances matching; put right), and the uncertain path on both sizes (deposit B's submission cut off: polled by hash, never resent, Send never offered again, recorded deposits offered, everything in view). `LIVE_SOAK=20` runs N full runs in a row. `BROWSER=chrome\|firefox\|webkit`. Every run logs its step times, any stop's step, phase, error and time, and every failed request | Current design: 4/4 in Edge, WebKit and Firefox (Firefox after one rerun; see the log), and a 10-run soak 10/10 in Edge. Previous design: 4/4 in Edge, Firefox and WebKit, and two 20-run soaks 20/20 in Edge. Log: `evidence/live-browser-runs.txt` |
+| Command | What it checks |
+|---|---|
+| `npm test` | The original 15 controlled cases on runs 1–3, matching `results.txt` |
+| `npm run test:fresh` | The same 15 cases on the fresh 22 Dec run |
+| `npm run test:findings` | Row findings, route-map binding, limits, CLI/engine parity, evidence checksums, signed-envelope tampering |
+| `npm run test:wallet` | Real wallet scans, swaps, event-ID matching, unrouted deposits, missing pages, number 123 vs text "123" |
+| `npm run test:browser` | Both pages in a real browser with testnet cut off: every step, every result equal to the checker's, failure paths, keyboard, motion, fit at 1270×731 and 390×760, accessibility. `BROWSER=chrome`, `firefox` or `webkit` |
+| `npm run test:live` | Not in CI: real testnet runs on desktop and phone size, and the uncertain path (never resent) |
 
-Evidence logs and screenshots are in [evidence/](evidence/).
+Every suite passes. The full descriptions, counts per browser, live run totals and failures are in [evidence/RESULTS.md](evidence/RESULTS.md). Evidence logs and screenshots are in [evidence/](evidence/).
 
 
 ## Staging journal format

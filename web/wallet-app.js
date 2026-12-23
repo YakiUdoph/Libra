@@ -33,11 +33,11 @@ function renderSources(){
   const ev=$('evidence-label'),en=$('evidence-note'),jl=$('journal-label'),jn=$('journal-note');
   let deposits,credits;
   if(isRun()){
-    deposits=RUN_LABEL[run().meta.kind];ev.textContent=deposits;en.textContent=run().meta.note;credits='made-up customers A and B';
+    deposits=RUN_LABEL[run().meta.kind];ev.textContent=deposits;en.textContent=run().meta.plain??run().meta.note;credits='made-up customers A and B';
     $('import-note').textContent='For this run, import one credits file. Read in this tab, never uploaded.';
   }else{
     if(state.evidenceSource==='imported'){ev.textContent='Imported scan';en.textContent='Your scan.json and envelopes.json, read in this tab only.';deposits='Your imported scan';}
-    else{ev.textContent='Recorded testnet scan';en.textContent=sample().meta.note;deposits='Recorded testnet scan';}
+    else{ev.textContent='Recorded testnet scan';en.textContent=sample().meta.plain??sample().meta.note;deposits='Recorded testnet scan';}
     credits='made-up customers';
     $('import-note').textContent='Each file is recognised by its contents; files you leave out stay as they are. Read in this tab, never uploaded.';
   }
@@ -166,6 +166,7 @@ function renderWalletTables(){
       ...pair('Ledger range',s.fromLedger+'–'+s.toLedger+' (RPC held ledgers from '+s.retainedFrom+', latest '+s.latestLedger+')'),
       ...pair('Coverage',plural(s.pages,'RPC page','RPC pages')+' read in sequence, ending past ledger '+s.toLedger),
       ...pair('Signed transactions',s.transactions+' checked: hash recomputed, sender signature verified, and destination, routing ID and amount agree with each event'));
+    if(state.evidenceSource!=='imported')scope.append(...pair('Recorded',sample().meta.note));
   }
 }
 function renderRunTables(){

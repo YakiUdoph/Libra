@@ -103,4 +103,4 @@ The page makes no network request until Send is pressed. Its Content-Security-Po
 - **Not yet shown:**
   - No real business ledger has been tested.
   - No independent wallet team has run Libra.
-  - The current demo page was tested in Edge and Chrome only.
+  - The pages were tested in Edge, Chrome, Firefox and WebKit, but not in Safari itself ([test results](evidence/RESULTS.md)).
