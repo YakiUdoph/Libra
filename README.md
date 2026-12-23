@@ -19,7 +19,7 @@ Libra compares the deposits confirmed on Stellar with the wallet's customer cred
 3. Press **Check with Libra**. Balances still match, but Libra says **2 are wrong**.
 4. Press **Put it right**. Both checks pass again.
 
-If the live send fails, the page says why in one sentence and offers two real deposits recorded on 19 December 2026.
+If the live send stops, the page says why in one sentence. If nothing was sent, **Try again** is the main button, with a smaller link to two real deposits recorded on 19 December 2026. Once any transaction was sent, the page offers only the recorded deposits and never sends again.
 
 ## How to run
 

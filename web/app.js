@@ -3,8 +3,9 @@
 // account made in this tab. Each coin drops onto the scale only when its deposit is confirmed on the ledger.
 // Every result shown comes from check.mjs, run in this tab: "Balances" is its balance totals and "Customers" its
 // per-deposit verdict. "Mix them up" swaps the customers in a local copy of the credits, "Check with Libra" runs the
-// checker on that copy and "Put it right" restores the original. If sending fails or is uncertain, one sentence says
-// so and the main button offers the recorded deposits. A deposit is never sent again.
+// checker on that copy and "Put it right" restores the original. If sending stops, one sentence says so. If nothing was
+// submitted, the main button is "Try again" and a smaller link offers the recorded deposits; once any transaction was
+// submitted, the main button offers only the recorded deposits and the page never sends again.
 import {check,serialize} from '../src/check.mjs';
 import RUNS from './generated/runs.js';
 import {$,h,clone,plainXlm,xlm,copyText,announce,rowsByTitle,download,EXPLORER} from './ui.js';
@@ -60,7 +61,8 @@ function scaleTitle(){
 // ---------- state ----------
 // phase: start | busy | stopped | sent | swap | bad | good | unsure (the checker did not confirm the deposits)
 const S={phase:'start',run:null,source:null,journal:null,result:null,pending:null,timed:null,
- // live.phase: idle | running | done | stopped. noResend is set after an uncertain result and never cleared.
+ // live.phase: idle | running | done | stopped. noResend is set once any transaction was submitted (or a stop's cause is
+ // unknown) and never cleared.
  live:{phase:'idle',steps:{},current:null,addresses:null,stop:null,noResend:false}};
 const deposit=c=>S.result?.receipts?.find(x=>x.customer===c)??S.pending?.receipts?.find(x=>x.customer===c);
 const units=c=>deposit(c)?.units??S.live.addresses?.routes.find(r=>r.customer===c)?.units??LIVE_UNITS;
@@ -87,7 +89,7 @@ function words(){
  switch(S.phase){
   case 'start':return ['Did everyone get their own money?','For teams building Stellar wallets and exchanges. Balances can match even when customers have each other’s money. Libra catches that.','Send two test deposits'];
   case 'busy':return ['Sending '+amount('A')+' to each customer','Two deposits are on their way to two different addresses.','Sending…'];
-  case 'stopped':return ['The live run stopped.',S.live.stop.message,'Use the recorded deposits'];
+  case 'stopped':return ['The live run stopped.',S.live.stop.message,S.live.noResend?'Use the recorded deposits':'Try again'];
   case 'sent':if(S.source==='recorded')return ['Recorded on '+longDate(r.receipts.at(-1).timestamp),S.why+' These are two real deposits made earlier: '+amount('A')+' for A, '+amount('B')+' for B. Now make the mistake a real app could make: mix them up.','Mix them up'];
    return [amount('A')+' for A. '+amount('B')+' for B.','Both deposits arrived. Now make the mistake a real app could make: mix up the two customers.','Mix them up'];
   case 'swap':{
@@ -210,6 +212,7 @@ function render(){
  results().forEach(([t,c,st],i)=>{const li=$('r'+(i+1));li.dataset.s=c;if(st)li.dataset.status=st;put(li.querySelector('b'),(c==='ok'?'✓ ':c==='bad'?'✕ ':'')+t);});
  put($('label'),label());
  $('proof').hidden=S.phase==='start'||S.phase==='busy';
+ $('recorded').hidden=!(S.phase==='stopped'&&!S.live.noResend);
  put($('svgt'),scaleTitle());
  if($('d').open)renderProof();
  const L=S.live;
@@ -264,10 +267,13 @@ function stopped(e){
  L.phase='stopped';
  L.stop={kind,message:e?.kind?e.message:'The live run stopped unexpectedly; nothing will be sent again.',confirmed:e?.confirmed??0,hash:e?.hash,hashes:e?.hashes,
   step:e?.step??L.current,phase:e?.phase??null,detail:e?.detail??(e?.kind?null:'page error: '+(e?.name||'Error')+': '+String(e?.message??e).slice(0,300)),at:e?.at??new Date().toISOString()};
- if(kind==='uncertain')L.noResend=true;
+ // A transaction is handed to the network right after its hash is reported: from then on it may be applied, so the page
+ // never sends again. Only a run that stopped before that may be tried again.
+ const submitted=!!(L.stop.hash||L.stop.hashes?.length||L.stop.confirmed||Object.values(L.steps).some(s=>s.hash));
+ if(kind==='uncertain'||submitted)L.noResend=true;
  const step=L.stop.step;
  if(step&&L.steps[step]?.state!=='done')L.steps[step]={...L.steps[step],state:kind==='uncertain'?'uncertain':'stop'};
- setPhase('stopped');announce(L.stop.message+' You can use the recorded deposits instead.');
+ setPhase('stopped');announce(L.stop.message+(L.noResend?' You can use the recorded deposits instead.':' You can try again, or use the recorded deposits.'));
 }
 // The recorded deposits stand in for a live run that stopped or could not be confirmed; the words say which.
 function useRecorded(why){
@@ -290,10 +296,11 @@ function restore(){
  S.journal=clone(S.run.journal);S.result=check({...S.run,journal:S.journal});S.pending=null;tagOn=[false,false];
  moveTo(pans(S.journal));setPhase(S.result.status==='MATCH'?'good':'unsure');
 }
-const ACTIONS={start:send,busy:()=>{},stopped:()=>useRecorded('The live run did not finish.'),sent:swap,swap:compare,bad:restore,good:()=>setPhase('sent'),
+const ACTIONS={start:send,busy:()=>{},stopped:()=>S.live.noResend?useRecorded('The live run did not finish.'):send(),sent:swap,swap:compare,bad:restore,good:()=>setPhase('sent'),
  unsure:()=>{if(S.source==='live')useRecorded('Libra could not confirm the live deposits.');else location.href='wallet.html';}};
 
 $('go').addEventListener('click',()=>ACTIONS[S.phase]());
+$('recorded').addEventListener('click',()=>{useRecorded('The live run did not finish.');$('go').focus();});
 $('proof').addEventListener('click',()=>{renderProof();$('d').showModal();});
 $('x').addEventListener('click',()=>$('d').close());
 // Return focus to "See the proof" ourselves: Safari and WebKit do not focus a button clicked with the mouse.

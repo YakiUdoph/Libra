@@ -118,17 +118,31 @@ const RECORDED_H='Recorded on 19 December 2026';
 const RECORDED_SAY='The live run did not finish. These are two real deposits made earlier: 50 for A, 50 for B. Now make the mistake a real app could make: mix them up.';
 const stopped=page=>page.waitForFunction(()=>window.__libraLive?.phase==='stopped',null,{timeout:60000});
 const flight=page=>page.waitForTimeout(1500); // coins fly for 1.1 s (plus 160 ms for the second)
+// After a stop with nothing sent, the main button is "Try again" and the recorded deposits are a smaller link:
+// its text while it is shown, else null.
+const recordedLink=page=>page.evaluate(()=>{const a=document.querySelector('#recorded');return a&&!a.hidden&&a.getClientRects().length?a.textContent:null;});
 
-// Offline stand-ins for testnet: getNetwork answers, everything else is cut. No transaction can be built or sent.
-const fakeNetwork=(route,{friendbot})=>{
+// Offline stand-ins for testnet: getNetwork answers, everything else is cut unless rpc(body) gives a result.
+// No transaction can be built or sent.
+const fakeNetwork=(route,{friendbot,rpc}={})=>{
  const req=route.request(),u=new URL(req.url());
  if(u.host==='soroban-testnet.stellar.org'){
   const body=JSON.parse(req.postData()??'{}');
-  if(body.method==='getNetwork')return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},
-   body:JSON.stringify({jsonrpc:'2.0',id:body.id,result:{passphrase:'Test SDF Network ; September 2015',protocolVersion:23}})});
+  const result=body.method==='getNetwork'?{passphrase:'Test SDF Network ; September 2015',protocolVersion:23}:rpc?.(body);
+  if(result)return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({jsonrpc:'2.0',id:body.id,result})});
  }
  if(u.host==='friendbot.stellar.org'&&friendbot)return friendbot(route);
  return route.abort('internetdisconnected');
+};
+// A funded account, as testnet RPC answered getLedgerEntries for run 3's throwaway sender on 23 Dec 2026. The SDK reads
+// only the sequence number from it, so it stands in for "this account exists" for any address.
+const FUNDED=keys=>({entries:[{key:keys[0],xdr:'AAAAAAAAAAAlh+fxitVBGlhcZHikrlTsJCX1kOphnmFo/2heWYq9lAAAABcMzMJZAGCs3AAAAAMAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABgrOAAAAAAaybCRw==',
+ lastModifiedLedgerSeq:6335712,extXdr:'AAAAAA=='}],latestLedger:6402434});
+// Each request to the faucet and to RPC, in order: "friendbot <address>" or the RPC method.
+const traffic=(route,seen)=>{
+ const req=route.request(),u=new URL(req.url());
+ if(u.host==='friendbot.stellar.org')seen.push('friendbot '+u.searchParams.get('addr'));
+ else if(u.host==='soroban-testnet.stellar.org')seen.push(JSON.parse(req.postData()??'{}').method);
 };
 
 test('first page opens on the approved design\'s question, with no request beyond its own files',async()=>{
@@ -140,7 +154,8 @@ test('first page opens on the approved design\'s question, with no request beyon
  assert.equal(await page.locator('header a').getAttribute('href'),'wallet.html');
  assert.deepEqual((await coins(page)).map(c=>c.shown),[false,false],'an empty scale until a deposit is confirmed');
  assert.equal(await text(page,'#svgt'),'An empty scale with a pan for customer A and a pan for customer B.');
- assert.equal(await page.locator('main button').count(),1,'one main button');
+ assert.equal(await page.locator('main button:visible').count(),1,'one main button');
+ assert.equal(await recordedLink(page),null,'the link to the recorded deposits shows only after a stop');
  assert.deepEqual(await fits(page),[]);
  assert.deepEqual(problems,[]);
  assert.deepEqual(own(requests),['/','/app.js','/fonts/Gabarito-latin-var.woff2','/logo.svg','/styles.css'],'live.js only on Send');
@@ -158,10 +173,11 @@ for(const [name,viewport,extra] of SIZES){
   await press(page,'#go',phone);
   await stopped(page);
   let s=await screen(page);
-  assert.deepEqual([s.h,s.say,s.go,s.r1,s.r2,s.label,s.proof],['The live run stopped.','Stellar testnet did not answer, so nothing was sent.','Use the recorded deposits',
+  assert.deepEqual([s.h,s.say,s.go,s.r1,s.r2,s.label,s.proof],['The live run stopped.','Stellar testnet did not answer, so nothing was sent.','Try again',
    'Not checked','Not checked','Live testnet deposits; this run did not finish. Made-up customers.',true]);
+  assert.equal(await recordedLink(page),'Use the recorded deposits','nothing was sent: Try again is the main button, the recorded deposits a smaller link');
   const L=await page.evaluate(()=>window.__libraLive);
-  assert.equal(L.stop,'unavailable');
+  assert.equal(L.stop,'unavailable');assert.equal(L.noResend,false);
   assert.deepEqual([L.stopInfo.step,L.stopInfo.phase],['network','getNetwork']);assert.match(L.stopInfo.detail,/Failed to fetch|NetworkError|Load failed/);assert.ok(Date.parse(L.stopInfo.at)>0);
   assert.ok(cut.length>=1&&cut.every(x=>!x.includes('sendTransaction')),'nothing was submitted');
   assert.ok(requests.some(u=>u.endsWith('/live.js')),'live.js loaded on demand');
@@ -170,7 +186,9 @@ for(const [name,viewport,extra] of SIZES){
 
   // the recorded deposits: both coins drop, and the checker's result is shown. The words say they are recorded, with
   // their date, that the live run did not finish and that these are real deposits made earlier, never "Both deposits arrived".
-  await press(page,'#go',phone);await flight(page);
+  await press(page,'#recorded',phone);await flight(page);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'go','focus moves to the main button');
+  assert.equal(await recordedLink(page),null);
   s=await screen(page);
   assert.deepEqual(s,{h:RECORDED_H,say:RECORDED_SAY,progress:'',go:'Mix them up',busy:'false',
    r1:'✓ Match',r1s:'ok',r2:'✓ Correct',r2s:'ok',status:'MATCH',label:'Recorded testnet deposits from 19 December 2026. Made-up customers.',proof:true});
@@ -231,7 +249,7 @@ test('"See the proof": both W addresses, transactions and event IDs with copy bu
  await page.keyboard.press('Escape');
  assert.equal(await page.locator('#d').evaluate(d=>d.open),false);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'proof','focus returns to See the proof');
- await page.click('#go');await flight(page);await page.click('#go');await flight(page);await page.click('#go');
+ await page.click('#recorded');await flight(page);await page.click('#go');await flight(page);await page.click('#go');
  await page.click('#proof');
  assert.equal(await page.locator('#d').evaluate(d=>d.open),true);
  recs=await text(page,'#recs');
@@ -276,7 +294,14 @@ test('first page by keyboard only: the one main button, then See the proof; visi
  assert.equal(await page.evaluate(()=>document.activeElement.id),'go');
  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'none','visible focus ring');
  await page.keyboard.press('Enter');await stopped(page);
- for(const want of ['Use the recorded deposits','Mix them up','Check with Libra','Put it right','Try it again']){
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'go');
+ assert.equal(await text(page,'#go'),'Try again');
+ // the smaller link to the recorded deposits sits just before the main button
+ await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'recorded');
+ assert.notEqual(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'none','visible focus ring');
+ await page.keyboard.press('Enter');await flight(page);
+ for(const want of ['Mix them up','Check with Libra','Put it right','Try it again']){
   assert.equal(await page.evaluate(()=>document.activeElement.id),'go','focus stays on the main button');
   assert.equal(await text(page,'#go'),want);
   await page.keyboard.press('Enter');await flight(page);
@@ -296,7 +321,7 @@ test('the motion: coins drop and fly between pans; reduced motion moves them at 
  const {page}=await open(DESKTOP);
  await page.route(STELLAR,r=>r.abort('internetdisconnected'));
  await page.click('#go');await stopped(page);
- await page.click('#go');await page.waitForTimeout(250);
+ await page.click('#recorded');await page.waitForTimeout(250);
  const falling=await coins(page);
  await flight(page);
  const landed=await coins(page);
@@ -311,7 +336,7 @@ test('the motion: coins drop and fly between pans; reduced motion moves them at 
  const r=await open(DESKTOP);
  await r.page.emulateMedia({reducedMotion:'reduce'});
  await r.page.route(STELLAR,x=>x.abort('internetdisconnected'));
- await r.page.click('#go');await stopped(r.page);await r.page.click('#go');await r.page.waitForTimeout(100);
+ await r.page.click('#go');await stopped(r.page);await r.page.click('#recorded');await r.page.waitForTimeout(100);
  const a=await coins(r.page);assert.deepEqual(a.map(x=>x.pan),['A','B']);
  await r.page.click('#go');await r.page.waitForTimeout(100);
  const b=await coins(r.page);
@@ -340,26 +365,102 @@ test('while sending: "Waiting" in both results, short progress, no coin before a
 });
 
 for(const [name,viewport,extra] of SIZES){
- test('when the testnet faucet fails ('+name+'): one short sentence, nothing sent, recorded deposits offered, all in view',async()=>{
+ test('when the testnet faucet does not answer ('+name+'): asked again 3 times for the same address, each time after checking it is not funded; then Try again, with the recorded deposits as a smaller link, all in view',async()=>{
   const {page,problems}=await open(viewport,extra);
-  await page.route(STELLAR,route=>fakeNetwork(route,{friendbot:r=>r.fulfill({status:502,headers:{'access-control-allow-origin':'*'},body:'bad gateway'})}));
+  const seen=[];
+  await page.route(STELLAR,route=>{traffic(route,seen);return fakeNetwork(route,{friendbot:r=>r.abort('timedout')});});
   await press(page,'#go',name==='mobile');
   await stopped(page);
+  const asks=seen.filter(x=>x.startsWith('friendbot '));
+  assert.equal(asks.length,4,'the first try and 3 more: '+JSON.stringify(seen));
+  assert.equal(new Set(asks).size,1,'the same throwaway address every time');
+  assert.deepEqual(seen.filter(x=>x!=='getNetwork'),[asks[0],'getLedgerEntries',asks[0],'getLedgerEntries',asks[0],'getLedgerEntries',asks[0]],'before each new try, RPC is asked whether the account exists');
   const L=await page.evaluate(()=>window.__libraLive);
-  assert.equal(L.stop,'unavailable');
-  assert.deepEqual([L.stopInfo.step,L.stopInfo.phase,L.stopInfo.detail],['account','friendbot','HTTP 502 bad gateway']);
+  assert.equal(L.stop,'unavailable');assert.equal(L.noResend,false);
+  assert.deepEqual([L.stopInfo.step,L.stopInfo.phase],['account','friendbot']);
+  assert.match(L.stopInfo.detail,/; asked the faucet 4 times$/);
   const s=await screen(page);
-  assert.deepEqual([s.h,s.say,s.go],['The live run stopped.','The testnet faucet refused, so nothing was sent.','Use the recorded deposits']);
+  assert.deepEqual([s.h,s.say,s.go],['The live run stopped.','The testnet faucet did not answer, so nothing was sent.','Try again']);
+  assert.equal(await recordedLink(page),'Use the recorded deposits');
   assert.deepEqual(await fits(page),[]);
   if(name==='mobile')await shot(page,'mobile-2-faucet-failed');
-  await press(page,'#go',name==='mobile');await flight(page);
+  await press(page,'#recorded',name==='mobile');await flight(page);
   const r=await screen(page);
   assert.deepEqual([r.h,r.say,r.label],[RECORDED_H,RECORDED_SAY,'Recorded testnet deposits from 19 December 2026. Made-up customers.']);
   assert.deepEqual(await fits(page),[],'recorded');
-  assert.deepEqual(problems.filter(p=>!/ERR_INTERNET_DISCONNECTED|Failed to load resource|502/.test(p)),[]);
+  assert.ok(!seen.includes('sendTransaction'));
+  assert.deepEqual(offline(problems).filter(p=>!/ERR_TIMED_OUT|NS_ERROR_NET_TIMEOUT|timed out/i.test(p)),[]);
   await page.close();
  });
 }
+
+test('when the faucet\'s answer is lost but the account was funded: the check finds it, the faucet is not asked again; Try again starts a new run with a new address',async()=>{
+ const {page,problems}=await open(DESKTOP);
+ const seen=[];
+ await page.route(STELLAR,route=>{traffic(route,seen);return fakeNetwork(route,{friendbot:r=>r.abort('timedout'),rpc:b=>b.method==='getLedgerEntries'?FUNDED(b.params.keys):null});});
+ await page.click('#go');await stopped(page);
+ const asks=seen.filter(x=>x.startsWith('friendbot '));
+ assert.equal(asks.length,1,'funded already: no second request to the faucet '+JSON.stringify(seen));
+ let L=await page.evaluate(()=>window.__libraLive);
+ assert.equal(L.steps.account.state,'done','the account step finished');
+ assert.deepEqual([L.stop,L.stopInfo.step,L.noResend],['unavailable','deploy',false],'it stopped later, before sending anything');
+ assert.equal(await text(page,'#say-text'),'Stellar testnet stopped answering, so the contract set-up was not sent.');
+ assert.equal(await text(page,'#go'),'Try again');
+ assert.ok(!seen.includes('sendTransaction'));
+ // Try again: a whole new run, with a new throwaway address
+ await page.click('#go');
+ await page.waitForFunction(()=>window.__libraLive.phase==='running');
+ assert.equal(await text(page,'#go'),'Sending…');assert.equal(await recordedLink(page),null);
+ await stopped(page);
+ const again=seen.filter(x=>x.startsWith('friendbot '));
+ assert.equal(again.length,2);assert.notEqual(again[1],again[0],'a new address for the new run');
+ assert.deepEqual(offline(problems).filter(p=>!/ERR_TIMED_OUT|NS_ERROR_NET_TIMEOUT|timed out/i.test(p)),[]);
+ await page.close();
+});
+
+test('when the faucet refuses: an error status is asked again, a plain refusal is not',async()=>{
+ for(const [code,tries] of [[502,4],[400,1]]){
+  const {page,problems}=await open(DESKTOP);
+  const seen=[];
+  await page.route(STELLAR,route=>{traffic(route,seen);return fakeNetwork(route,{friendbot:r=>r.fulfill({status:code,headers:{'access-control-allow-origin':'*'},body:code===502?'bad gateway':'bad request'})});});
+  await page.click('#go');await stopped(page);
+  const L=await page.evaluate(()=>window.__libraLive);
+  assert.equal(seen.filter(x=>x.startsWith('friendbot ')).length,tries,code+': '+JSON.stringify(seen));
+  assert.deepEqual([L.stop,L.stopInfo.step,L.stopInfo.phase,L.stopInfo.detail],['unavailable','account','friendbot',code===502?'HTTP 502 bad gateway; asked the faucet 4 times':'HTTP 400 bad request']);
+  assert.deepEqual([await text(page,'#say-text'),await text(page,'#go'),await recordedLink(page)],['The testnet faucet refused, so nothing was sent.','Try again','Use the recorded deposits']);
+  assert.deepEqual(offline(problems).filter(p=>!/502|400/.test(p)),[]);
+  await page.close();
+ }
+});
+
+// A stand-in for live.js that signs and submits the contract set-up, then stops as a refused transaction would.
+const SUBMITTED_THEN_REFUSED=`window.LibraLive={run:async report=>{
+ const routes=${JSON.stringify(JSON.parse(readFileSync('data/runs/2026-12-19-run3/routes.json','utf8')).map(r=>({customer:r.customer,id:r.id,w:r.w,units:'500000000'})))};
+ report({step:'network',state:'active'});report({step:'network',state:'done'});
+ report({step:'addresses',...${JSON.stringify((({sender,pool})=>({sender,pool}))(JSON.parse(readFileSync('data/runs/2026-12-19-run3/input.json','utf8'))))},routes});
+ report({step:'account',state:'active'});report({step:'account',state:'done'});
+ report({step:'deploy',state:'active'});report({step:'deploy',state:'sent',hash:'${'ab'.repeat(32)}'});
+ throw Object.assign(new Error('Stellar testnet refused the contract set-up, so it was not applied.'),
+  {kind:'failed',confirmed:0,step:'deploy',phase:'sendTransaction',hash:'${'ab'.repeat(32)}',detail:'status ERROR txBadSeq',at:new Date().toISOString()});
+}};`;
+test('once any transaction was submitted, the page never offers to send again, even when nothing was confirmed',async()=>{
+ const {page,problems}=await open(DESKTOP);
+ await page.route('**/live.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:SUBMITTED_THEN_REFUSED}));
+ await page.route(STELLAR,r=>r.abort('internetdisconnected'));
+ await page.click('#go');await stopped(page);
+ const L=await page.evaluate(()=>window.__libraLive);
+ assert.deepEqual([L.stop,L.stopInfo.confirmed,L.noResend],['failed',0,true]);
+ assert.deepEqual([await text(page,'#say-text'),await text(page,'#go'),await recordedLink(page)],
+  ['Stellar testnet refused the contract set-up, so it was not applied.','Use the recorded deposits',null],'no Try again and no second link');
+ await page.click('#go');await flight(page);
+ for(const want of ['Mix them up','Check with Libra','Put it right','Try it again']){
+  assert.equal(await text(page,'#go'),want);await page.click('#go');await flight(page);
+ }
+ assert.equal(await text(page,'#go'),'Mix them up','"Try it again" goes back to the recorded deposits');
+ assert.equal(await page.evaluate(()=>window.__libraLive.phase),'stopped','nothing was sent again');
+ assert.deepEqual(problems,[]);
+ await page.close();
+});
 
 test('opens directly from disk with no server',async()=>{
  const page=await browser.newPage();
@@ -655,6 +756,14 @@ const find=async(page,address,six=false)=>{
 };
 const findSays=page=>page.waitForFunction(()=>{const t=document.querySelector('#find-status').textContent;return t&&!/^Searching/.test(t);}).then(()=>text(page,'#find-status'));
 const saved=async download=>JSON.parse(readFileSync(await download.path(),'utf8'));
+// The "Every deposit" table, one object per row; the transaction is its full hash.
+const depositRows=page=>page.locator('#deposits tbody tr').evaluateAll(rs=>rs.map(r=>{const c=[...r.cells];
+ return {event:c[0].querySelector('.id').textContent,tx:c[1].querySelector('.id').title,routing:c[2].textContent,customer:c[3].textContent,amount:c[4].textContent,credited:c[5].textContent};}));
+// Nothing on the page may look like a checked result before the customer list and credits are in.
+const noVerdict=async page=>{
+ const words=(await page.locator('#result, #findings, #deposits-sec, #balances-sec, #journal-sec').allInnerTexts()).join('\n');
+ assert.doesNotMatch(words,/✓|✗|\bcorrect\b|\bMATCH\b|MISMATCH|All add up|Off by/,'no result shown as checked: '+words.slice(0,300));
+};
 const keep=(path,x)=>{writeFileSync(path,JSON.stringify(x,null,2));return path;};
 
 test('page 2, step 1: a box for your receiving address, Find deposits, 24 hours or 6 days; importing a scan is a smaller second option',async()=>{
@@ -692,8 +801,16 @@ test('page 2: Find deposits reads Stellar testnet; the sample is cleared, nothin
   assert.equal(await page.locator('#journal tbody tr').count(),0,'the sample credits are gone');
   assert.equal(await page.locator('#sample-select option:checked').textContent(),'Your deposits · found on Stellar testnet');
   assert.equal(await page.locator('#btn-export').isDisabled(),true,'no credits to export');
+  // Every deposit found is listed at once, in an opened section: amount, routing ID and transaction, no customer yet.
+  assert.equal(await page.locator('#deposits-sec').evaluate(d=>d.open),true,'"Every deposit" opens by itself');
+  const found=await page.evaluate(()=>window.__libraFound);
+  assert.deepEqual(await depositRows(page),found.scan.events.map((e,i)=>({event:e.id,tx:e.hash,routing:'number '+RUN3_ROUTES[i].id+' · W address',customer:'Not added yet',amount:'50 XLM',credited:'Not added yet'})));
+  assert.deepEqual(await page.locator('#deposits thead th').allTextContents(),['Event ID','Transaction','Routing','Customer','Amount','Credited in row'],'the same columns as after a check');
+  await noVerdict(page);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name+': no sideways scroll with the deposits open');
   await page.click('#btn-compare');
   assert.equal(await status(page),'NOT CHECKED','Check waits for a customer list and credits');
+  await noVerdict(page);
   const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btn-starter')]);
   assert.equal(dl.suggestedFilename(),'starter-customer-list.json');
   assert.deepEqual(await saved(dl),{receiving:RUN3.pool,routes:[{routingId:'9007199254740992',customer:''},{routingId:'9007199254740993',customer:''}]});
@@ -787,7 +904,7 @@ test('page 2: a search that RPC answers in windows (an empty short page, then th
 test('step 5 offline: the run\'s customer list and credits from "See the proof"; page 2 finds the run\'s deposits: MATCH, and the mix-up is found',async()=>{
  const {page,problems}=await open(DESKTOP);
  await page.route(STELLAR,r=>r.abort('internetdisconnected'));
- await page.click('#go');await stopped(page);await page.click('#go');await flight(page);
+ await page.click('#go');await stopped(page);await page.click('#recorded');await flight(page);
  const grab=async()=>{await page.click('#proof');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btn-download-run')]);await page.keyboard.press('Escape');return dl;};
  const dl=await grab();
  assert.equal(dl.suggestedFilename(),'libra-run3-customers-and-credits.json');
@@ -807,6 +924,7 @@ test('step 5 offline: the run\'s customer list and credits from "See the proof";
  await p2.page.setInputFiles('#file-input',keep(SHOTS+'step5-correct.json',correct));
  await p2.page.waitForFunction(()=>document.querySelector('#status').dataset.status!=='NOT CHECKED');
  assert.equal(await status(p2.page),'MATCH');
+ assert.deepEqual((await depositRows(p2.page)).map(r=>[r.customer,r.amount,r.credited]),[['A','50 XLM','1'],['B','50 XLM','2']],'after the check: the checker\'s customers and rows');
  await p2.page.setInputFiles('#file-input',keep(SHOTS+'step5-mixed.json',mixed));
  await p2.page.waitForFunction(()=>document.querySelector('#status').dataset.status==='MISMATCH');
  assert.match(await text(p2.page,'#status'),/2 wrong credits/);
@@ -912,7 +1030,8 @@ test('accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at ever
   await page.goto(URL_);
   await run(page,'index '+name+' start');
   await page.click('#go');await stopped(page);await run(page,'index '+name+' stopped');
-  for(const step of ['sent','swap','bad','good']){await page.click('#go');await flight(page);await run(page,'index '+name+' '+step);}
+  await page.click('#recorded');await flight(page);await run(page,'index '+name+' sent');
+  for(const step of ['swap','bad','good']){await page.click('#go');await flight(page);await run(page,'index '+name+' '+step);}
   await page.click('#proof');await run(page,'index '+name+' proof');
   await page.close();
   for(const path of ['wallet.html#proof','wallet.html#proof-full','wallet.html#run3']){
@@ -932,7 +1051,7 @@ test('style rules (UI_STYLE.md): Gabarito from this site, the design\'s colours,
  for(const path of ['','wallet.html#proof']){
   const {page,requests}=await open(DESKTOP,{},path);
   if(path){await page.click('#btn-swap');await page.click('#btn-compare');}
-  else{await page.route(STELLAR,r=>r.abort('internetdisconnected'));await page.click('#go');await stopped(page);await page.click('#go');await flight(page);}
+  else{await page.route(STELLAR,r=>r.abort('internetdisconnected'));await page.click('#go');await stopped(page);await page.click('#recorded');await flight(page);}
   await page.mouse.move(0,0);
   const r=await page.evaluate(async()=>{
    await document.fonts.ready;

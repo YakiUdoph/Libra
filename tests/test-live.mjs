@@ -6,6 +6,10 @@
 //   LIVE_STEP5=day|six             only step 5: a full run, its customer list and credits downloaded from "See the proof"
 //                                  (correct, then mixed up), checked on page 2 after Find deposits over the last 24 hours
 //                                  (day) or the last 6 days (six); scan.mjs must read the same scan. The search time is logged.
+//   LIVE_FIND=1                    only Find deposits with different amounts: three deposits (12.5, 7 and 3.25 XLM; an M
+//                                  address, a memo ID and a text memo) sent from throwaway accounts by this test, then found
+//                                  on page 2 with the faucet's funding of the receiving account (no routing ID): each listed
+//                                  at once with its amount, routing ID and transaction, then checked.
 // Every run, passed or not, appends one line to docs/evidence/live-browser-runs.txt: the time, the browser and size, each
 // step's time after Send, the public transaction hashes, and for a stop the exact step, phase, error and time, plus
 // every failed or error-status request to the Stellar hosts. No key ever leaves the page.
@@ -15,6 +19,7 @@ import {appendFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {parseCursor} from '../src/wallet.mjs';
 import {chromium,firefox,webkit} from 'playwright-core';
+import * as S from '@stellar/stellar-sdk';
 import {server} from '../tools/serve.mjs';
 
 const PORT=4181,URL_=process.env.LIVE_URL||'http://127.0.0.1:'+PORT+'/';
@@ -232,6 +237,81 @@ if(SOAK){
   await page.close();
   assert.equal(why,null);
  });
+}else if(process.env.LIVE_FIND){
+ // Throwaway testnet accounts made here; their keys stay in this process's memory. A submission whose outcome is
+ // unknown stops the test; nothing is ever sent twice.
+ const rpc=new S.rpc.Server('https://soroban-testnet.stellar.org',{timeout:35000}),network=S.Networks.TESTNET;
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ async function fund(kp){
+  for(let i=0;i<4;i++){
+   if(i){await pause(3000);try{await rpc.getAccount(kp.publicKey());return;}catch{}}
+   try{const r=await fetch('https://friendbot.stellar.org/?addr='+kp.publicKey(),{signal:AbortSignal.timeout(45000)});await r.arrayBuffer();if(r.ok)return;}catch{}
+  }
+  throw new Error('the faucet did not fund '+kp.publicKey());
+ }
+ async function pay(kp,destination,amount,memo){
+  let b=new S.TransactionBuilder(await rpc.getAccount(kp.publicKey()),{fee:'100000',networkPassphrase:network}).setTimeout(160)
+   .addOperation(S.Operation.payment({destination,asset:S.Asset.native(),amount}));
+  if(memo)b=b.addMemo(memo);
+  const tx=b.build();tx.sign(kp);
+  const hash=Buffer.from(tx.hash()).toString('hex');
+  const sent=await rpc.sendTransaction(tx);
+  if(sent.status==='ERROR')throw new Error('refused before inclusion: '+hash);
+  for(let i=0;i<15;i++){await pause(1800);let st;try{st=await rpc.getTransaction(hash);}catch{continue}
+   if(st.status==='SUCCESS')return hash;if(st.status==='FAILED')throw new Error('failed on the ledger: '+hash);}
+  throw new Error('outcome unknown, not sent again: '+hash);
+ }
+ test('Find deposits live, different amounts: every deposit listed at once in an opened "Every deposit", nothing shown as correct before the customer list and credits; then every credit checked',async()=>{
+  const t0=Date.now();let why=null,G=null,sent=[],searched=null,funding=null;
+  try{
+   assert.equal((await rpc.getNetwork()).passphrase,network);
+   const from=S.Keypair.random(),to=S.Keypair.random();G=to.publicKey();
+   await fund(from);await fund(to);
+   const M=id=>new S.MuxedAccount(new S.Account(G,'0'),id).accountId();
+   const plan=[['alice',M('1001'),'12.5',null,'number 1001 · M address','125000000'],['bob',G,'7',S.Memo.id('1002'),'number 1002 · memo ID','70000000'],
+    ['carol',G,'3.25',S.Memo.text('carol'),'text "carol" · memo text','32500000']];
+   for(const [customer,dest,amount,memo,routing,units] of plan)sent.push({customer,routing,units,amount:amount+' XLM',hash:await pay(from,dest,amount,memo)});
+   const {page,problems}=await open(DESKTOP);
+   await page.goto(URL_+'wallet.html');
+   await page.fill('#address',G);await page.check('#range-day');
+   const s0=Date.now();await page.click('#btn-find');
+   await page.waitForFunction(()=>{const t=document.querySelector('#find-status').textContent;return t&&!/^Searching/.test(t);},null,{timeout:120000});
+   searched=(Date.now()-s0)/1000;
+   // The faucet's funding of the receiving account is a deposit too, with no routing ID: it comes first.
+   assert.equal(await text(page,'#find-status'),'4 deposits found in the last 24 hours, to '+G.slice(0,6)+'…'+G.slice(-6)+'.');
+   assert.equal(await page.locator('#deposits-sec').evaluate(d=>d.open),true,'"Every deposit" opened by itself');
+   const rows=()=>page.locator('#deposits tbody tr').evaluateAll(rs=>rs.map(r=>{const c=[...r.cells];
+    return {event:c[0].querySelector('.id').textContent,tx:c[1].querySelector('.id').title,routing:c[2].textContent,customer:c[3].textContent,amount:c[4].textContent,credited:c[5].textContent};}));
+   const found=await page.evaluate(()=>window.__libraFound);
+   const listed=await rows();
+   assert.deepEqual(listed.slice(1),sent.map((d,i)=>({event:found.scan.events[i+1].id,tx:d.hash,routing:d.routing,customer:'Not added yet',amount:d.amount,credited:'Not added yet'})));
+   assert.deepEqual({...listed[0],amount:/^\d+ XLM$/.test(listed[0].amount)},{event:found.scan.events[0].id,tx:found.scan.events[0].hash,routing:'none · none',customer:'Not added yet',amount:true,credited:'Not added yet'},'the faucet funding, listed the same way');
+   funding=listed[0].amount;
+   assert.equal(await page.locator('#status').getAttribute('data-status'),'NOT CHECKED');
+   const words=(await page.locator('#result, #findings, #deposits-sec, #balances-sec, #journal-sec').allInnerTexts()).join('\n');
+   assert.doesNotMatch(words,/✓|✗|\bcorrect\b|\bMATCH\b|MISMATCH|All add up|Off by/,'nothing shown as checked');
+   await page.screenshot({caret:'initial',path:SHOTS+'live-find-amounts-found.png',fullPage:true});
+   const file=SHOTS+'live-find-amounts-customers-and-credits.json';
+   writeFileSync(file,JSON.stringify({format:'libra-customers-and-credits/1',receiving:G,
+    routes:[{routingId:'1001',customer:'alice'},{routingId:'1002',customer:'bob'},{memoText:'carol',customer:'carol'}],
+    credits:sent.map(d=>({hash:d.hash,customer:d.customer,units:d.units}))},null,2));
+   await page.setInputFiles('#file-input',file);
+   await page.waitForFunction(()=>document.querySelector('#status').dataset.status!=='NOT CHECKED');
+   // Every credit is right; the faucet funding has no routing ID, so it is reported as a deposit with no known customer.
+   assert.equal(await page.locator('#status').getAttribute('data-status'),'MISMATCH');
+   assert.match(await text(page,'#counts'),/Wrong credits: 0No known customer: 1/);
+   assert.equal(await page.locator('#balance-check').getAttribute('class'),'check match','every customer total adds up');
+   assert.deepEqual(await page.locator('#journal tbody tr td:last-child').allTextContents(),['✓ correct','✓ correct','✓ correct']);
+   assert.deepEqual((await rows()).map(r=>[r.customer,r.amount,r.credited]),[['No known customer (no routing ID)',funding,'—'],['alice','12.5 XLM','1'],['bob','7 XLM','2'],['carol','3.25 XLM','3']]);
+   await page.screenshot({caret:'initial',path:SHOTS+'live-find-amounts-checked.png',fullPage:true});
+   assert.deepEqual(problems.filter(p=>!toolNoise(p)),[]);
+   await page.close();
+  }catch(e){why=e.message;}
+  log(new Date().toISOString()+' find-amounts desktop '+BROWSER+' '+(why?'FAIL':'PASS')+' in '+Math.round((Date.now()-t0)/1000)+'s'+(searched!==null?' · Find deposits took '+searched.toFixed(1)+'s':'')+
+   (why?' · test failure: '+why.slice(0,400):' · 4 deposits found to '+G+' (the faucet funding, '+funding+', no routing ID; 12.5 XLM to an M address, routing ID 1001; 7 XLM with memo ID 1002; 3.25 XLM with text memo "carol"), each listed at once with its amount, routing ID and transaction and "Not added yet", Every deposit opened, nothing shown as checked; with the customer list and credits: 3 credits correct, 0 wrong, the funding reported as no known customer (MISMATCH), balances add up')+
+   ' · hashes '+(sent.map(d=>d.hash).join(' ')||'-'));
+  assert.equal(why,null);
+ });
 }else{
  test('live testnet run on desktop: two real deposits, swap, check, restore',async()=>{
   const r=await liveOnce('full','desktop',DESKTOP,{},true);assert.ok(r.ok,r.why);
@@ -256,6 +336,7 @@ if(SOAK){
    assert.equal(await text(page,'#h'),'The live run stopped.');
    assert.equal(await text(page,'#say-text'),'Deposit B was sent but not confirmed; it will not be sent again.');
    assert.equal(await primary(page),'Use the recorded deposits');
+   assert.equal(await page.locator('#recorded').isVisible(),false,'a transaction was submitted: no Try again, no second link');
    await page.waitForTimeout(800);
    assert.ok(await fits(page),'the message and the next button fit without scrolling');
    assert.deepEqual(await coins(page),[true,false],'coin A (confirmed) on the scale, coin B (not confirmed) not');

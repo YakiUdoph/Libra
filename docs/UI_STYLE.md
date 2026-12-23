@@ -39,7 +39,7 @@ Never show a result by colour alone: there is always a word and a ✓ or ✕. Te
 - The words follow the design: "Did everyone get their own money?", "Sending 50 to each customer", "50 for A. 50 for B.", "The scale is still level.", "Level, but wrong.", "Now it's right." Each step's words are shown only when the checker's result says the same. Otherwise the page uses plain words for what the checker did return.
 - The two results are **Balances** (the checker's totals: Match or Off) and **Customers** (the checker's per-deposit verdict: Correct, "2 are wrong", Can't tell). Before a check they say Waiting or Not checked.
 - While sending, a short progress line under the sentence says what is happening ("Sending 50 to A…").
-- If sending fails or is uncertain, the headline is "The live run stopped.", the sentence says what happened in one short sentence, and the main button offers the recorded deposits.
+- If sending fails or is uncertain, the headline is "The live run stopped." and the sentence says what happened in one short sentence. If nothing was sent, the main button is "Try again" and "Use the recorded deposits" is a smaller underlined link under the sentence; once any transaction was sent, the main button offers the recorded deposits and nothing else.
 - The footer bar always says where the deposits come from and that the customers are made up, for example "Live testnet deposits, made just now (22:30 UTC). Made-up customers." or "Recorded testnet deposits from 19 December 2026. Made-up customers."
 - Everything else (addresses, routing IDs, transactions, event IDs, copy buttons, explorer links, the checker's verdict per deposit, a stopped run's error) is in **See the proof**, a panel that slides in from the right.
 
@@ -61,7 +61,7 @@ Never show a result by colour alone: there is always a word and a ✓ or ✕. Te
 
 - The same colours, typeface, buttons, links and footer bar.
 - It starts with three numbered steps in paper cards: **1 Get your deposits** (a box for the receiving address, Last 24 hours or Last 6 days, and Find deposits; or the selector of recorded deposits; importing a scan is a smaller underlined link), **2 Add your customer list and credits** (import or export), **3 Press Check** (the step bar). Then the two results, using the first page's result cards, and what needs attention.
-- Long tables (editable credits, every deposit, balances), how the deposits were read, and file formats and commands are in closed sections, marked + and − and opened with a click, Enter or Space. A link or address that names something inside a closed section opens it.
+- Long tables (editable credits, every deposit, balances), how the deposits were read, and file formats and commands are in closed sections, marked + and − and opened with a click, Enter or Space. A link or address that names something inside a closed section opens it. After Find deposits, "Every deposit" opens by itself and lists each deposit found, with "Not added yet" for its customer until the customer list and credits are added and checked.
 - No full stop after a code box.
 
 ## Words and behaviour

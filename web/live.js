@@ -12,6 +12,7 @@ export const ENDPOINTS={rpc:'https://soroban-testnet.stellar.org',horizon:'https
 const network=Networks.TESTNET,token=Asset.native().contractId(network);
 const UNITS='500000000'; // 50 test XLM each, so the two deposits are equal and a swap keeps every balance right
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const FAUCET_RETRIES=3,FAUCET_WAIT=3000;
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const now=()=>new Date().toISOString();
 // The exact error, as text: name, HTTP status if any, message. Never includes request bodies.
@@ -62,14 +63,25 @@ export async function run(report){
  tell({step:'addresses',sender,pool,routes});
  try{
   tell({step:'account',state:'active'});
-  let r;
-  try{r=await fetch(ENDPOINTS.friendbot+'/?addr='+sender,{signal:AbortSignal.timeout(45000)});}
-  catch(e){throw new Stop('unavailable','The testnet faucet did not answer, so nothing was sent.',{confirmed:0,step:'account',phase:'friendbot',detail:describe(e)});}
-  if(!r.ok){
+  // If the faucet does not answer, or answers with a server error, it is asked again up to 3 times for the same address.
+  // Before each new try, RPC is asked whether the account exists already (the faucet's answer may have been lost on its
+  // way back), so the account is never funded twice. A plain refusal (4xx) is not asked again.
+  let funded=false,tries=0,why=null;
+  while(!funded&&tries<=FAUCET_RETRIES){
+   if(tries){
+    await sleep(FAUCET_WAIT);
+    try{await server.getAccount(sender);funded=true;break;}catch{/* not funded yet, or RPC did not answer: ask the faucet again */}
+   }
+   tries++;
+   let r;
+   try{r=await fetch(ENDPOINTS.friendbot+'/?addr='+sender,{signal:AbortSignal.timeout(45000)});}
+   catch(e){why=['The testnet faucet did not answer, so nothing was sent.',describe(e)];continue;}
+   if(r.ok){await r.arrayBuffer();funded=true;break;}
    const body=(await r.text().catch(()=>'')).slice(0,300);
-   throw new Stop('unavailable','The testnet faucet refused, so nothing was sent.',{confirmed:0,step:'account',phase:'friendbot',detail:'HTTP '+r.status+' '+body});
+   why=['The testnet faucet refused, so nothing was sent.','HTTP '+r.status+' '+body];
+   if(r.status<500)break;
   }
-  await r.arrayBuffer();
+  if(!funded)throw new Stop('unavailable',why[0],{confirmed:0,step:'account',phase:'friendbot',detail:why[1]+(tries>1?'; asked the faucet '+tries+' times':'')});
   tell({step:'account',state:'done'});
 
   const hashes=[],ledgers=[];

@@ -156,14 +156,18 @@ function renderWalletTables(){
       h('div',{},h('dt',{},'Known customer / none'),h('dd',{},h('span',{class:'big'},xlm(t.routed)),'No known customer: '+xlm(t.unrouted))),
       h('div',{},h('dt',{},'Credited'),h('dd',{},h('span',{class:'big'},xlm(t.posted)),'Credited minus received: '+signed(t.difference))));
   }
-  table('deposits',['Event ID','Transaction','Routing','Customer','Amount','Credited in row'],
-    r?.deposits?r.deposits.map(d=>[
+  const cells=d=>[
       h('div',{},fullId(d.eventId,'event ID'),h('div',{class:'note'},'ledger '+d.ledger)),
       shortId(d.hash,'transaction hash',{tx:true}),
-      h('span',{class:'wrap-any'},showRouting(d.routingType,d.routingId)+' · '+d.routingKind),
+      h('span',{class:'wrap-any'},showRouting(d.routingType,d.routingId)+' · '+d.routingKind)];
+  // Deposits just found are listed at once, before any check: no customer or credit is shown until the team's
+  // customer list and credits are added and checked.
+  table('deposits',['Event ID','Transaction','Routing','Customer','Amount','Credited in row'],
+    r?.deposits?r.deposits.map(d=>[...cells(d),
       d.expectedCustomer??h('span',{class:'flag'},'No known customer ('+(NO_CUSTOMER_WHY[d.routing]??d.routing.replaceAll('-',' '))+')'),
       h('span',{class:'nowrap'},xlm(d.amount)),
-      d.postedRows.join(', ')||'—']):[]);
+      d.postedRows.join(', ')||'—'])
+    :waiting()&&state.found?state.found.list.map(d=>[...cells(d),'Not added yet',h('span',{class:'nowrap'},xlm(d.amount)),'Not added yet']):[]);
   const customers=[...new Set((state.routes?.routes??[]).map(x=>x.customer))].sort();
   table('journal',['Row','Customer','Amount','Transaction','Event ID','Status'],
     (Array.isArray(state.journal)?state.journal:[]).map((row,i)=>{
@@ -370,7 +374,7 @@ async function findDeposits(){
   for(const d of found)if(d.routingType==='id'||d.routingType==='text')ids.set(d.routingType+':'+d.routingId,d.routingType==='id'?{routingId:d.routingId,customer:''}:{memoText:d.routingId,customer:''});
   // The sample's customers, credits and result are cleared: nothing is checked until the team adds its own.
   if(isRun())state.src=SOURCES.findIndex(x=>x.mode==='wallet');
-  Object.assign(state,{found:{address:a.address,count:found.length,transactions:new Set(found.map(d=>d.hash)).size,ids:[...ids.values()],when},
+  Object.assign(state,{found:{address:a.address,count:found.length,transactions:new Set(found.map(d=>d.hash)).size,ids:[...ids.values()],when,list:found},
     scan:res.scan,envelopes:res.envelopes,routes:null,journal:null,result:null,stale:false,
     evidenceSource:'found',journalSource:'none',importNames:[],done:false,sawEditCheck:false});
   state.edited.clear();
@@ -381,6 +385,7 @@ async function findDeposits(){
   // For tests and diagnosis: public chain data only.
   window.__libraFound={address:a.address,fromLedger:range.fromLedger,toLedger:range.toLedger,count:found.length,scan:res.scan,envelopes:res.envelopes};
   renderAll();
+  $('deposits-sec').open=true; // show what was found straight away
 }
 function starterList(){download('starter-customer-list.json',{receiving:state.found.address,routes:state.found.ids});}
 

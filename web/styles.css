@@ -53,6 +53,7 @@ body.demo{display:flex;flex-direction:column;height:100%;min-height:100dvh}
 .demo .say{max-width:34ch;margin:0 0 1.5rem;font-size:1.25rem;min-height:5.8em}
 .demo .say .progress{display:block;font-weight:800;margin-top:.3em}
 .demo .say .progress:empty{display:none}
+.demo .say .alt{display:block;font-size:1.05rem;padding:.5rem 0 0}.demo .say .alt[hidden]{display:none}
 .demo .stage{align-self:end;min-width:0}
 .demo svg{width:100%;height:auto;max-height:calc(100dvh - 90px);display:block;overflow:visible}
 .demo svg text{font-family:Gabarito,system-ui,sans-serif;font-weight:900;text-anchor:middle}
@@ -62,7 +63,7 @@ body.demo{display:flex;flex-direction:column;height:100%;min-height:100dvh}
  .demo main{display:flex;flex-direction:column;align-items:stretch;gap:0}
  .demo .copy{display:contents}
  .demo h1{order:1;font-size:2.35rem;min-height:1.9em;margin:.2rem 0 .4rem}
- .demo .say{order:2;font-size:1.05rem;min-height:4.35em;margin:0 0 .3rem;max-width:none}.demo .say .progress{margin-top:0}
+ .demo .say{order:2;font-size:1.05rem;min-height:4.35em;margin:0 0 .3rem;max-width:none}.demo .say .progress{margin-top:0}.demo .say .alt{font-size:.95rem;padding-top:.25rem}
  .demo .stage{order:3;align-self:center;width:min(100%,calc((100dvh - 455px)*1.2));min-width:250px}
  .demo .go{order:4;width:100%;font-size:1.2rem;min-height:54px;padding:.7rem;margin-top:.5rem}
  .demo .results{order:5;margin:.6rem 0 .8rem;gap:.5rem}.demo .results li{padding:.5rem .8rem;border-radius:14px}.demo .results b{font-size:1.2rem}.demo .results small{font-size:.95rem}

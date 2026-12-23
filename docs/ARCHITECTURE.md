@@ -89,7 +89,7 @@ When **Send two test deposits** is pressed, the page loads `web/live.js`. It the
 
 Each coin on the scale drops when its deposit is confirmed. Afterwards the page reads back the receipts and events from RPC and the signed envelopes from Horizon, in the same shape as a recorded run. It runs the unchanged `check.mjs` in the tab. Every result shown on the page is the checker's.
 
-If the answer to a submission is lost, the transaction is looked up by its hash and never sent again. A stopped run says what happened in one sentence and offers the recorded deposits.
+If the testnet faucet does not answer, it is asked again up to 3 times for the same throwaway address; before each new try, RPC is asked whether the account exists already, so it is never funded twice. If the answer to a submission is lost, the transaction is looked up by its hash and never sent again. A stopped run says what happened in one sentence. If no transaction was submitted, the main button is Try again and a smaller link offers the recorded deposits; once any transaction was submitted, only the recorded deposits are offered and the page never sends again.
 
 The page loads only its own files until Send is pressed. Its Content-Security-Policy allows connections only to the testnet RPC, Horizon and Friendbot. `wallet.html` allows only the testnet RPC and Horizon, used only by "Find deposits". The pasted address is sent there and nowhere else, and is not put in the page address or stored. "See the proof" can download the run's customer list and credits as they stand, for checking on `wallet.html` against a fresh read of the run's contract.
 
