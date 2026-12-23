@@ -42,6 +42,7 @@ dialog::backdrop{background:#2b3210b3}
 .rec dd.w.ok{color:var(--ok)}.rec dd.w.bad{color:var(--bad)}
 .rec .acts{display:flex;flex-wrap:wrap;gap:0 1.1rem}
 .rec .acts .link,.rec .acts a{font-size:1rem}
+.rec .xnote{display:block;font-size:.9rem;line-height:1.35;margin-top:.2rem}
 .rec p{margin:.4rem 0 0}
 
 /* ---------- page 1: one screen, the scale on the right ---------- */

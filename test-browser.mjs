@@ -237,6 +237,8 @@ test('"See the proof": both W addresses, transactions and event IDs with copy bu
  assert.match(recs,/Expected A 50 XLM, B 50 XLM\. Credited A 50 XLM, B 50 XLM\./);
  assert.deepEqual(await page.locator('#recs dd.w').evaluateAll(e=>e.map(x=>x.className)),['w bad','w bad']);
  const links=await page.locator('#recs a').evaluateAll(a=>a.map(x=>x.href));
+ assert.deepEqual(await page.locator('#recs .xnote').evaluateAll(e=>e.map(x=>x.closest('dd').previousElementSibling.textContent+': '+x.textContent)),
+  ['Transaction','Transaction'].map(d=>d+': The explorer does not show this new type of address yet, so the receiver looks blank there.'),'one explorer note beside each deposit link, none on the contract set-up');
  assert.deepEqual(links,['a42d19cee52b28baf9b0ffeccec87eb38578b9cfee41baa046d0d06597167900','dc6479f50c45e15cb0e1fce8c1c4470f86527bb2df603b37a2dcc7c54f6e8b9c',input.hashes[0]].map(h=>'https://stellar.expert/explorer/testnet/tx/'+h));
  await page.click('#recs button[aria-label="Copy customer B’s deposit address"]');
  assert.equal(await clip(page),routes[1].w);

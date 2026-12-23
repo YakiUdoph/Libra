@@ -129,11 +129,14 @@ function label(){
 }
 
 // ---------- "See the proof" ----------
-function idRow(name,what,value,{tx=false}={}){
+function idRow(name,what,value,{tx=false,note=null}={}){
  return [h('dt',{},name),h('dd',{},h('span',{class:'id'},value),h('span',{class:'acts'},
   h('button',{type:'button',class:'link','aria-label':'Copy '+what,onclick:()=>copyText(value,what)},'Copy'),
-  tx?h('a',{href:EXPLORER+value,target:'_blank',rel:'noopener noreferrer','aria-label':'View on Stellar: '+what+' (stellar.expert testnet explorer, new tab)'},'View on Stellar'):null))];
+  tx?h('a',{href:EXPLORER+value,target:'_blank',rel:'noopener noreferrer','aria-label':'View on Stellar: '+what+' (stellar.expert testnet explorer, new tab)'},'View on Stellar'):null),
+  note?h('span',{class:'xnote'},note):null)];
 }
+// stellar.expert shows a blank receiver for transfers to W (muxed contract) addresses.
+const W_NOTE='The explorer does not show this new type of address yet, so the receiver looks blank there.';
 const plainRow=(name,value)=>[h('dt',{},name),h('dd',{},value)];
 const dot=c=>h('span',{class:'dot '+c.toLowerCase(),'aria-hidden':'true'},c);
 function proofOfRun(){
@@ -146,7 +149,7 @@ function proofOfRun(){
    h('dl',{},h('dt',{},'Credited to'),h('dd',{class:'w '+(r?(f?'bad':'ok'):'')},credited),
     ...idRow(c+'’s own deposit address','customer '+c+'’s deposit address',d.w),
     ...plainRow('Routing ID',h('span',{class:'id'},d.routingId)),
-    ...idRow('Transaction','deposit '+c+'’s transaction',d.hash,{tx:true}),
+    ...idRow('Transaction','deposit '+c+'’s transaction',d.hash,{tx:true,note:W_NOTE}),
     ...idRow('Event ID','deposit '+c+'’s event ID',d.eventId),
     ...plainRow('Confirmed','Ledger '+d.ledger+', '+utc(d.timestamp))));
  });
