@@ -46,6 +46,11 @@ function renderSources(){
     $('import-note').textContent='Each file is recognised by its contents; files you leave out stay as they are. They never leave this browser.';
   }
   if(state.journalSource==='none'){jl.textContent='No customer list or credits yet';jn.textContent='Import yours. They never leave this browser.';credits='no credits yet';}
+  else if(state.journalSource==='imported'&&waiting()){
+    // One of the two files is in: say which, and which one is still needed.
+    jl.textContent=state.routes?'Customer list added · credits still needed':'Credits added · customer list still needed';
+    jn.textContent=state.importNames.join(', ')+' · read in this tab only; never sent anywhere. Import your '+missing()+' next.';credits='your imported files';
+  }
   else if(state.journalSource==='imported'){jl.textContent='Imported local file';jn.textContent=state.importNames.join(', ')+' · read in this tab only; never sent anywhere.'+(state.edited.size?' Edited after import: row '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.':'');credits='your imported files';}
   else if(state.edited.size){jl.textContent='Local edited copy';jn.textContent='A deliberately edited copy of the made-up '+(isRun()?'reference':'application')+' credits. Edited row'+(state.edited.size>1?'s':'')+': '+[...state.edited].sort((a,b)=>a-b).join(', ')+'.';credits+=', edited copy';}
   else if(isRun()){jl.textContent='Made-up reference credits';jn.textContent='Made-up customers A and B, credited from the testnet transactions by journal.py. Unedited.';}
@@ -63,7 +68,7 @@ function renderResults(){
   const r=state.result,bal=$('balance-check'),lib=$('status');
   if(waiting()){
     checkBox(bal,{title:'Balances',icon:'…',cls:'stale',headline:'Not checked yet',detail:'Needs your credits.'});
-    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'Add your customer list and credits.'});
+    checkBox(lib,{title:'Customers',icon:'…',cls:'stale',headline:'Not checked yet',word:'NOT CHECKED',detail:'Add your '+missing()+'.'});
     return;
   }
   if(state.stale||!r){
@@ -167,7 +172,8 @@ function renderWalletTables(){
       d.expectedCustomer??h('span',{class:'flag'},'No known customer ('+(NO_CUSTOMER_WHY[d.routing]??d.routing.replaceAll('-',' '))+')'),
       h('span',{class:'nowrap'},xlm(d.amount)),
       d.postedRows.join(', ')||'—'])
-    :waiting()&&state.found?state.found.list.map(d=>[...cells(d),'Not added yet',h('span',{class:'nowrap'},xlm(d.amount)),'Not added yet']):[]);
+    :waiting()&&state.found?state.found.list.map(d=>[...cells(d),state.routes?'Not checked yet':'Not added yet',h('span',{class:'nowrap'},xlm(d.amount)),
+      Array.isArray(state.journal)?'Not checked yet':'Not added yet']):[]);
   const customers=[...new Set((state.routes?.routes??[]).map(x=>x.customer))].sort();
   table('journal',['Row','Customer','Amount','Transaction','Event ID','Status'],
     (Array.isArray(state.journal)?state.journal:[]).map((row,i)=>{
@@ -220,7 +226,7 @@ function renderRunTables(){
 function renderNext(){
   const r=state.result,original=state.journalSource==='reference'&&state.evidenceSource==='sample'&&!state.edited.size;
   $('next-demo').hidden=true;
-  if(waiting())return setNext('Add your customer list and credits in step 2, then press Check.',null,STEP_BUTTONS);
+  if(waiting())return setNext('Add your '+missing()+' in step 2, then press Check.',null,STEP_BUTTONS);
   if(state.stale)return setNext('Press Check to check the edited credits.','btn-compare',STEP_BUTTONS);
   if(original){
     if(state.done){
@@ -244,7 +250,8 @@ function reveal(el){const d=el.closest('details');if(d)d.open=true;el.scrollInto
 function renderAll(){renderSources();renderNext();renderResults();renderFindings();(isRun()?renderRunTables:renderWalletTables)();}
 function markEdited(i){state.edited.add(i+1);state.stale=true;renderAll();}
 function compare(){
-  if(waiting())return announce('Add your customer list and credits in step 2 first.');
+  // Only one of the two files is in: show what was added at once, and check nothing yet.
+  if(waiting()){renderAll();return announce('Add your '+missing()+' in step 2 first.');}
   if(isRun()){
     state.result=check({...run(),journal:state.journal});
     window.__libra={status:state.result.status,result:serialize(state.result,0),source:state.journalSource};
@@ -348,6 +355,8 @@ const PROBLEM={unreachable:'Stellar testnet did not answer. Try again in a minut
   busy:'Stellar testnet was too busy to read that much. Try again in a minute, or try the last 24 hours.'};
 const problemSays=message=>PROBLEM[problemKind(message)];
 const waiting=()=>state.evidenceSource==='found'&&(!state.routes||!Array.isArray(state.journal));
+// What is still needed before found deposits can be checked.
+const missing=()=>!state.routes&&!Array.isArray(state.journal)?'customer list and credits':state.routes?'credits':'customer list';
 function stopSearch(){if(/^Searching/.test($('find-status').textContent))$('find-status').textContent='Search stopped.';searchSeq++;}
 function forgetFound(){state.found=null;$('found-option')?.remove();$('find-status').textContent='';}
 const shortAddr=a=>a.slice(0,6)+'…'+a.slice(-6);

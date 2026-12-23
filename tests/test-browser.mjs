@@ -934,6 +934,38 @@ test('step 5 offline: the run\'s customer list and credits from "See the proof";
  await p2.page.close();
 });
 
+test('page 2: a customer list or credits imported alone updates step 2 at once and says what is still needed; nothing is checked until both are in',async()=>{
+ const routes={receiving:RUN3.pool,routes:[{routingId:'9007199254740992',customer:'A'},{routingId:'9007199254740993',customer:'B'}]};
+ const credits=JSON.parse(readFileSync('data/runs/2026-12-19-run3/journal.json','utf8'));
+ const files={list:keep(SHOTS+'only-customer-list.json',routes),credits:keep(SHOTS+'only-credits.json',credits)};
+ const said={list:['Customer list added · credits still needed','only-customer-list.json (routes) · read in this tab only; never sent anywhere. Import your credits next.','Add your credits.','Add your credits in step 2, then press Check.'],
+  credits:['Credits added · customer list still needed','only-credits.json (journal) · read in this tab only; never sent anywhere. Import your customer list next.','Add your customer list.','Add your customer list in step 2, then press Check.']};
+ for(const [first,second] of [['list','credits'],['credits','list']]){
+  const {page,problems}=await open(DESKTOP,{},'wallet.html');
+  await stellarAnswers(page,ANSWERS);
+  await find(page,RUN3.pool);
+  assert.match(await findSays(page),/^2 deposits found/);
+  await page.setInputFiles('#file-input',files[first]);
+  await page.waitForFunction(()=>document.querySelector('#journal-label').textContent!=='No customer list or credits yet',null,{timeout:5000});
+  const [label,note,detail,step]=said[first];
+  assert.deepEqual([await text(page,'#journal-label'),await text(page,'#journal-note')],[label,note],first+' alone: step 2 says what was added and what is still needed');
+  assert.equal(await status(page),'NOT CHECKED');
+  assert.match(await text(page,'#status'),new RegExp('Not checked yet[\\s\\S]*'+detail.replace('.','\\.')+'$'));
+  assert.equal(await text(page,'#step'),step);
+  assert.deepEqual((await depositRows(page)).map(r=>[r.customer,r.credited]),Array(2).fill(first==='list'?['Not checked yet','Not added yet']:['Not added yet','Not checked yet']));
+  await noVerdict(page);
+  await page.click('#btn-compare');
+  assert.equal(await status(page),'NOT CHECKED','Check waits for the other file');
+  await noVerdict(page);
+  await page.setInputFiles('#file-input',files[second]);
+  await page.waitForFunction(()=>document.querySelector('#status').dataset.status!=='NOT CHECKED',null,{timeout:5000});
+  assert.equal(await status(page),'MATCH',first+' then '+second+': checked once both are in');
+  assert.deepEqual((await depositRows(page)).map(r=>[r.customer,r.credited]),[['A','1'],['B','2']]);
+  assert.deepEqual(problems,[]);
+  await page.close();
+ }
+});
+
 test('page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens',async()=>{
  const {page,problems}=await open(DESKTOP,{},'wallet.html');
  assert.equal(await text(page,'#scan-help'),'Make this file with scan.mjs. See How to check your own deposits.');
