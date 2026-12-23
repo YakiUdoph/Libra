@@ -136,7 +136,7 @@ function idRow(name,what,value,{tx=false,note=null}={}){
   note?h('span',{class:'xnote'},note):null)];
 }
 // stellar.expert shows a blank receiver for transfers to W (muxed contract) addresses.
-const W_NOTE='The explorer does not show this new type of address yet, so the receiver looks blank there.';
+const W_NOTE='This explorer can’t show this newer address type yet, so the receiver looks blank there.';
 const plainRow=(name,value)=>[h('dt',{},name),h('dd',{},value)];
 const dot=c=>h('span',{class:'dot '+c.toLowerCase(),'aria-hidden':'true'},c);
 function proofOfRun(){
