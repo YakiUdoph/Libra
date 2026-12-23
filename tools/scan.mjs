@@ -21,7 +21,7 @@ if(!/^[\w./-]{1,120}$/.test(out??'')||out.includes('..'))usage('--out must be a 
 if(!Number.isInteger(pageLimit)||pageLimit<1||pageLimit>1000)usage('--page-limit must be 1-1000.');
 if(existsSync(out))usage('--out '+out+' already exists. Choose a new directory; scan.mjs never overwrites a scan.');
 
-mkdirSync(out,{recursive:false});
+mkdirSync(out,{recursive:true}); // an existing --out was refused above; this only adds missing parent folders
 if(pasted.pasted==='M'||pasted.pasted==='W')console.log('Reading '+address+', the '+(pasted.pasted==='M'?'account':'contract')+' inside the address given.');
 const {scan,envelopes,problem}=await readScan({address,from,to,pageLimit});
 writeFileSync(out+'/scan.json',JSON.stringify(scan,null,2)+'\n',{flag:'wx'});
