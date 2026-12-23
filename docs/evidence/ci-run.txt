@@ -1,6 +1,6 @@
 
 > libra@0.1.0 ci
-> node test.mjs && node test.mjs run1797956179834 && node --test test-findings.mjs && node --test test-wallet.mjs && node build.mjs && node --test --test-concurrency=1 test-browser.mjs
+> node tests/test-cases.mjs && node tests/test-cases.mjs run1797956179834 && node --test tests/test-findings.mjs && node --test tests/test-wallet.mjs && node tools/build.mjs && node --test --test-concurrency=1 tests/test-browser.mjs
 
 run1 1 reference MATCH { A: 0n, B: 0n }
 run1 2 swap customers MISMATCH { A: 660000000n, B: -660000000n }
@@ -66,18 +66,18 @@ run1797956179834 13 invalid units INVALID EXPORT
 run1797956179834 14 invalid event INCONCLUSIVE 
 run1797956179834 15 one stroop off MISMATCH { A: 1n, B: 0n }
 run1797956179834 PASS 15 offline cases
-✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (30.2935ms)
-✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (5.0389ms)
-✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (37.4426ms)
-✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (12.4964ms)
-✔ adjacent routing IDs above 2^53 stay distinct through serialization (2.7477ms)
-✔ expected customer comes from the trusted route map, never from the journal (4.2831ms)
-✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (1.6857ms)
-✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (10.6365ms)
-✔ CLI and engine produce identical findings and documented exit codes (6644.0553ms)
-✔ signed envelopes: hash recomputed, sender, destination, routing ID and amount must agree with events (21.1699ms)
-✔ a payment from a multisig account is accepted; the recomputed hash must still match (2.7489ms)
-✔ scan.mjs refuses an output folder that already exists, with a plain message and no stack trace (1029.382ms)
+✔ clean run3: two matched rows, 100 test XLM pooled, zero difference per customer (19.037ms)
+✔ swap in a local copy: one wrong-customer finding per receipt, opposite customers, balances unchanged (8.7071ms)
+✔ restore: original journal returns to MATCH and fixtures are byte-for-byte unchanged (43.3485ms)
+✔ duplicate, missing, unknown and one-stroop postings each identify their row or receipt (15.1404ms)
+✔ adjacent routing IDs above 2^53 stay distinct through serialization (5.9452ms)
+✔ expected customer comes from the trusted route map, never from the journal (2.2511ms)
+✔ incomplete or conflicting evidence is INCONCLUSIVE with a plain reason and no rows (1.6261ms)
+✔ invalid exports are INVALID EXPORT with an actionable, row-specific reason (11.5853ms)
+✔ CLI and engine produce identical findings and documented exit codes (12980.7668ms)
+✔ signed envelopes: hash recomputed, sender, destination, routing ID and amount must agree with events (57.7386ms)
+✔ a payment from a multisig account is accepted; the recomputed hash must still match (5.2019ms)
+✔ tools/scan.mjs refuses an output folder that already exists, with a plain message and no stack trace (2380.4951ms)
 ℹ tests 12
 ℹ suites 0
 ℹ pass 12
@@ -85,34 +85,34 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 9169.4903
-✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (31.68ms)
-✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (11.1989ms)
-✔ routed-only range is a clean MATCH (8.2971ms)
-✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (15.8086ms)
-✔ several deposits in one transaction are matched by event ID, never guessed (16.881ms)
-✔ missing and duplicate postings are identified (8.4039ms)
-✔ incomplete coverage is INCONCLUSIVE (9.3254ms)
-✔ signed envelopes must agree with events on hash, destination, routing ID and amount (12.2789ms)
-✔ route maps and journals are validated with row-specific reasons (36.3735ms)
-✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (5.204ms)
-✔ CLI and engine agree; exit codes 0, 1 and 2 (4744.3791ms)
-✔ text memos route to customers; number 123 and text "123" stay separate (4.3669ms)
-✔ a route for one type never catches the other type (7.343ms)
-✔ text routing must agree with the signed envelope in type and value (3.3344ms)
-✔ text route map entries are validated (7.7809ms)
-✔ a text memo keeps its byte-order mark: "\uFEFFbob-7" and "bob-7" are different routes (1.7419ms)
-✔ the shared reader rebuilds the scan that scan.mjs saved, from recorded testnet answers (5.9516ms)
-✔ scan.mjs and wallet.html read Stellar only through reader.mjs (1.3892ms)
-✔ receiving address: G and C as they are; M and W give the account or contract inside; anything else is refused (26.7362ms)
-✔ search range: the last 24 hours or the last 6 days, never older than RPC holds, and says when it keeps less (0.6719ms)
-✔ each problem gets its own kind; "did not agree" only for a real disagreement between Stellar's answers (2.9238ms)
-✔ a busy address: the read stops after 500 deposits and says so, before asking Horizon (1.0717ms)
-✔ RPC's time limit (-32001) is tried again, up to 8 times a request; then the read says Stellar was busy (94.1723ms)
-✔ Stellar not reachable, and no deposits: each is told apart (3021.4154ms)
-✔ a long range read in RPC windows: short and empty pages that end with an end-of-scan marker are complete (38.1876ms)
-✔ the shared reader follows end-of-scan markers through short and empty pages, and the result checks (22.6345ms)
-✔ long-range evidence that was cut, reordered or edited stays INCONCLUSIVE (2.8581ms)
+ℹ duration_ms 17522.7812
+✔ real run: 5 customers, 21 deposits, 18 transactions, 5 RPC pages, every envelope verified (56.6585ms)
+✔ deposits with no routing ID or an unknown one are reported, never assigned; text "1002" is not number 1002 (18.1966ms)
+✔ routed-only range is a clean MATCH (21.04ms)
+✔ deliberate swap of equal deposits: two wrong rows, every balance unchanged (27.8116ms)
+✔ several deposits in one transaction are matched by event ID, never guessed (26.5353ms)
+✔ missing and duplicate postings are identified (18.0682ms)
+✔ incomplete coverage is INCONCLUSIVE (19.4177ms)
+✔ signed envelopes must agree with events on hash, destination, routing ID and amount (36.1597ms)
+✔ route maps and journals are validated with row-specific reasons (68.6339ms)
+✔ W-address pool through wallet mode: fresh run deposits with IDs 2^53 and 2^53+1 (7.0008ms)
+✔ CLI and engine agree; exit codes 0, 1 and 2 (8362.6438ms)
+✔ text memos route to customers; number 123 and text "123" stay separate (8.5465ms)
+✔ a route for one type never catches the other type (12.5367ms)
+✔ text routing must agree with the signed envelope in type and value (5.8906ms)
+✔ text route map entries are validated (20.0403ms)
+✔ a text memo keeps its byte-order mark: "\uFEFFbob-7" and "bob-7" are different routes (5.6745ms)
+✔ the shared reader rebuilds the scan that scan.mjs saved, from recorded testnet answers (12.4496ms)
+✔ scan.mjs and wallet.html read Stellar only through reader.mjs (2.8441ms)
+✔ receiving address: G and C as they are; M and W give the account or contract inside; anything else is refused (41.7896ms)
+✔ search range: the last 24 hours or the last 6 days, never older than RPC holds, and says when it keeps less (1.1208ms)
+✔ each problem gets its own kind; "did not agree" only for a real disagreement between Stellar's answers (4.075ms)
+✔ a busy address: the read stops after 500 deposits and says so, before asking Horizon (1.556ms)
+✔ RPC's time limit (-32001) is tried again, up to 8 times a request; then the read says Stellar was busy (60.7741ms)
+✔ Stellar not reachable, and no deposits: each is told apart (3032.573ms)
+✔ a long range read in RPC windows: short and empty pages that end with an end-of-scan marker are complete (31.8878ms)
+✔ the shared reader follows end-of-scan markers through short and empty pages, and the result checks (21.7577ms)
+✔ long-range evidence that was cut, reordered or edited stays INCONCLUSIVE (2.3833ms)
 ℹ tests 27
 ℹ suites 0
 ℹ pass 27
@@ -120,46 +120,49 @@ run1797956179834 PASS 15 offline cases
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 9439.8516
+ℹ duration_ms 14343.9046
 Built dist/ with runs: run3, run1797956179834, run1, run2
-✔ first page opens on the approved design's question, with no request beyond its own files (1078.5208ms)
-✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (8847.0382ms)
-✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (8269.9059ms)
-✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (5681.8365ms)
-✔ first page by keyboard only: the one main button, then See the proof; visible focus (8169.4748ms)
-✔ the motion: coins drop and fly between pans; reduced motion moves them at once (5224.6634ms)
-✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (509.886ms)
-✔ when the testnet faucet fails (desktop): one short sentence, nothing sent, recorded deposits offered, all in view (2084.084ms)
-✔ when the testnet faucet fails (mobile): one short sentence, nothing sent, recorded deposits offered, all in view (2202.9039ms)
-✔ opens directly from disk with no server (490.123ms)
-✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (1537.7027ms)
-✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (8068.6053ms)
-✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (795.488ms)
-✔ page 2, 5-customer wallet scan: the swap works with no setup (2363.5082ms)
-✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1007.582ms)
-✔ page 2: text-memo run shows number 123 and text "123" as different routes (845.6455ms)
-✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (950.9938ms)
-✔ page 2 keyboard only: swap, check, restore, then the instructions (878.8415ms)
-✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (2259.3392ms)
-✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (1957.7895ms)
-✔ page 2, step 1: a box for your receiving address, Find deposits, 24 hours or 6 days; importing a scan is a smaller second option (1299.141ms)
-✔ page 2: Find deposits reads Stellar testnet; the sample is cleared, nothing is checked yet, and a starter customer list has blank names (3271.727ms)
-✔ page 2: one short message for each problem, and a failed or older search never shows as a result (22625.0221ms)
-✔ page 2: a search that RPC answers in windows (an empty short page, then the deposits) is found; only a real disagreement says so (743.945ms)
-✔ step 5 offline: the run's customer list and credits from "See the proof"; page 2 finds the run's deposits: MATCH, and the mix-up is found (3220.4058ms)
-✔ page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens (440.6604ms)
-✔ page 2 with a malformed address (#%) still loads the sample and shows its result (423.6076ms)
-✔ page 2 refuses a file over 2 MB before reading it (793.7171ms)
-✔ npm start: a missing file or a bad address gets 404 and the server keeps running (547.7594ms)
-✔ the built site ships the Apache-2.0 licence texts of the bundled Stellar SDK and js-xdr (12.3287ms)
-✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (834.3538ms)
-✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (23725.9594ms)
-✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (3061.5991ms)
-ℹ tests 33
+✔ first page opens on the approved design's question, with no request beyond its own files (1660.488ms)
+✔ first page (desktop 1270x731): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (9052.6095ms)
+✔ first page (mobile 390x760): testnet unreachable, recorded deposits, mix up, check, put it right; every result is the checker's and everything fits (9451.5424ms)
+✔ "See the proof": both W addresses, transactions and event IDs with copy buttons, and the checker's verdict per deposit (5902.423ms)
+✔ first page by keyboard only: the one main button, then See the proof; visible focus (8339.8511ms)
+✔ the motion: coins drop and fly between pans; reduced motion moves them at once (6249.0261ms)
+✔ while sending: "Waiting" in both results, short progress, no coin before a deposit is confirmed, the button does nothing (10470.7924ms)
+✔ when the testnet faucet does not answer (desktop): asked again 3 times for the same address, each time after checking it is not funded; then Try again, with the recorded deposits as a smaller link, all in view (11249.4678ms)
+✔ when the testnet faucet does not answer (mobile): asked again 3 times for the same address, each time after checking it is not funded; then Try again, with the recorded deposits as a smaller link, all in view (11216.7685ms)
+✔ when the faucet's answer is lost but the account was funded: the check finds it, the faucet is not asked again; Try again starts a new run with a new address (6577.7406ms)
+✔ when the faucet refuses: an error status is asked again, a plain refusal is not (9949.4531ms)
+✔ once any transaction was submitted, the page never offers to send again, even when nothing was confirmed (8312.5678ms)
+✔ opens directly from disk with no server (541.366ms)
+✔ page 2: the demo's two-customer runs, with the run selector, swap, check and restore (1568.0347ms)
+✔ page 2: imported credits files for run 3 use the same checker as the CLI; files on disk unchanged (6348.8681ms)
+✔ page 2 by keyboard: edit one amount on run 3, check; every digit shown (607.7296ms)
+✔ page 2, 5-customer wallet scan: the swap works with no setup (2754.5717ms)
+✔ page 2: wrong credits counted apart from deposits with no known customer; table fits; full IDs copy (1069.4674ms)
+✔ page 2: text-memo run shows number 123 and text "123" as different routes (754.4419ms)
+✔ page 2: importing your own wallet files; an expired range is INCONCLUSIVE; a scan imported on a run switches to the wallet check (1242.6933ms)
+✔ page 2 keyboard only: swap, check, restore, then the instructions (928.5226ms)
+✔ page 2 on a 390x760 phone: no sideways scroll, touch targets, readable text (1770.7309ms)
+✔ page 2 starts with three short steps, then the result; tables, details and file formats are closed (1733.378ms)
+✔ page 2, step 1: a box for your receiving address, Find deposits, 24 hours or 6 days; importing a scan is a smaller second option (1365.7718ms)
+✔ page 2: Find deposits reads Stellar testnet; the sample is cleared, nothing is checked yet, and a starter customer list has blank names (3771.9834ms)
+✔ page 2: one short message for each problem, and a failed or older search never shows as a result (23075.6168ms)
+✔ page 2: a search that RPC answers in windows (an empty short page, then the deposits) is found; only a real disagreement says so (699.7056ms)
+✔ step 5 offline: the run's customer list and credits from "See the proof"; page 2 finds the run's deposits: MATCH, and the mix-up is found (3200.7588ms)
+✔ page 2, step 1: one short line says how to get a scan and links to the instructions, which it opens (580.7898ms)
+✔ page 2 with a malformed address (#%) still loads the sample and shows its result (400.5932ms)
+✔ page 2 refuses a file over 2 MB before reading it (685.3131ms)
+✔ npm start: a missing file or a bad address gets 404 and the server keeps running (620.5435ms)
+✔ the built site ships the Apache-2.0 licence texts of the bundled Stellar SDK and js-xdr (11.8812ms)
+✔ logo beside the name on both pages; favicon, Apple touch icon and 1200x630 link preview (857.9442ms)
+✔ accessibility: axe finds no WCAG 2.1 A/AA problems on either page, at every step, desktop and phone, with the proof open (23394.1955ms)
+✔ style rules (UI_STYLE.md): Gabarito from this site, the design's colours, one dark main button, no shadows, gradients or capitals, code font only for IDs (2778.4543ms)
+ℹ tests 36
 ℹ suites 0
-ℹ pass 33
+ℹ pass 36
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 124986.4013
+ℹ duration_ms 180160.1572
